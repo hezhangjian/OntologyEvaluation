@@ -1,5 +1,6 @@
 {
   "name": "ontology-evaluation-portal",
+  "version": "0.0.1",
   "private": true,
   "scripts": {
     "dev": "vite --port 15051"

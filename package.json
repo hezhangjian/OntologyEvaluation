@@ -1,5 +1,6 @@
 {
   "name": "ontology-evaluation",
+  "version": "0.0.1",
   "private": true,
   "scripts": {
     "dev": "concurrently --kill-others --names portal,server \"pnpm dev:ui\" \"pnpm dev:backend\"",
