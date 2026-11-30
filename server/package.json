@@ -3,9 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "tsx watch src/index.ts"
   },
   "dependencies": {
+    "fastify": "^5.12.8",
+    "pino-pretty": "^13.2.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
   }
 }

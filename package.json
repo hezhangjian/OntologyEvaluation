@@ -2,7 +2,11 @@
   "name": "ontology-evaluation",
   "private": true,
   "scripts": {
+    "dev": "concurrently --kill-others --names portal,server \"pnpm dev:ui\" \"pnpm dev:backend\"",
+    "dev:ui": "pnpm --filter ontology-evaluation-portal dev",
+    "dev:backend": "pnpm --filter ontology-evaluation-server dev"
   },
   "devDependencies": {
+    "concurrently": "^10.0.7"
   }
 }

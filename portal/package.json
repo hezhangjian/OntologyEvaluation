@@ -2,9 +2,12 @@
   "name": "ontology-evaluation-portal",
   "private": true,
   "scripts": {
+    "dev": "vite --port 15051"
   },
   "dependencies": {
   },
   "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
   }
 }
