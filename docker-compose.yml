@@ -1,0 +1,28 @@
+services:
+  web:
+    build: .
+    ports:
+      - "15052:15052"
+    volumes:
+      - oe-data:/app/data
+      - oe-docs:/app/docs/corpus
+      - oe-runs:/app/runs
+    environment:
+      ONTOLOGY_DATA_ROOT: /app
+    restart: unless-stopped
+
+  worker:
+    build: .
+    command: ["pnpm", "worker"]
+    volumes:
+      - oe-data:/app/data
+      - oe-docs:/app/docs/corpus
+      - oe-runs:/app/runs
+    environment:
+      ONTOLOGY_DATA_ROOT: /app
+    restart: unless-stopped
+
+volumes:
+  oe-data:
+  oe-docs:
+  oe-runs:

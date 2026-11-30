@@ -3,16 +3,46 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "exports": {
+    "./lib/answer-report": "./src/lib/answer-report.ts",
+    "./lib/attempts": "./src/lib/attempts.ts",
+    "./lib/case-scheduler": "./src/lib/case-scheduler.ts",
+    "./lib/cases": "./src/lib/cases.ts",
+    "./lib/comparison-adapters": "./src/lib/comparison-adapters.ts",
+    "./lib/comparisons": "./src/lib/comparisons.ts",
+    "./lib/db": "./src/lib/db.ts",
+    "./lib/eval-library": "./src/lib/eval-library.ts",
+    "./lib/paths": "./src/lib/paths.ts",
+    "./lib/platforms": "./src/lib/platforms.ts",
+    "./lib/questions": "./src/lib/questions.ts",
+    "./lib/runner": "./src/lib/runner.ts",
+    "./lib/seed": "./src/lib/seed.ts",
+    "./shared/case-types": "./src/shared/case-types.ts",
+    "./shared/artifact-validation": "./src/shared/artifact-validation.ts",
+    "./shared/comparison-types": "./src/shared/comparison-types.ts",
+    "./shared/eval-csv": "./src/shared/eval-csv.ts",
+    "./shared/platform-catalog": "./src/shared/platform-catalog.ts",
+    "./shared/answer-types": "./src/shared/answer-types.ts",
+    "./lib/eval-sets": "./src/lib/eval-sets.ts",
+    "./shared/workbench-types": "./src/shared/workbench-types.ts"
+  },
   "scripts": {
-    "dev": "tsx watch src/index.ts"
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts --serve-portal",
+    "typecheck": "tsc --noEmit",
+    "build": "pnpm typecheck",
+    "test:unit": "node --import tsx --test src/lib/*.test.ts src/http/*.test.ts",
+    "worker": "tsx src/worker.ts"
   },
   "dependencies": {
+    "better-sqlite3": "^13.0.3",
+    "tsx": "^4.23.15",
     "fastify": "^5.12.8",
-    "pino-pretty": "^13.2.0"
+    "@fastify/static": "^11.0.0"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^5.9.3",
+    "@types/node": "^20.19.43",
+    "@types/better-sqlite3": "^9.6.0"
   }
 }

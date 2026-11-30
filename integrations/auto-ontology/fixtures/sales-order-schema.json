@@ -1,0 +1,13 @@
+{
+  "table": {
+    "name": "sales_orders",
+    "description": "Sales orders placed by customers, not supplier purchase orders. Each row represents one customer sales order.",
+    "columns": [
+      {"name": "order_id", "data_type": "integer", "description": "Sales order identifier"},
+      {"name": "customer_id", "data_type": "integer", "description": "Identifier of the customer placing the sales order"},
+      {"name": "order_date", "data_type": "date", "description": "Date the customer placed the sales order, not the shipment date"},
+      {"name": "delivery_date", "data_type": "date", "description": "Date the sales order was delivered to the customer"},
+      {"name": "total_amount", "data_type": "decimal", "description": "Total customer sales order amount"}
+    ]
+  }
+}

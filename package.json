@@ -3,11 +3,43 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "dev": "concurrently --kill-others --names portal,server \"pnpm dev:ui\" \"pnpm dev:backend\"",
-    "dev:ui": "pnpm --filter ontology-evaluation-portal dev",
-    "dev:backend": "pnpm --filter ontology-evaluation-server dev"
+    "dev": "concurrently --kill-others --names portal,api \"pnpm dev:ui\" \"pnpm dev:backend\"",
+    "build": "pnpm -r build",
+    "start": "pnpm --filter ontology-evaluation-server start",
+    "lint": "eslint portal server scripts",
+    "seed": "tsx scripts/seed.ts",
+    "smoke": "node scripts/smoke.mjs",
+    "smoke:core": "node scripts/core-smoke.mjs",
+    "smoke:local": "START_SERVER=1 node scripts/smoke.mjs",
+    "worker": "pnpm --filter ontology-evaluation-server worker",
+    "test:unit": "pnpm -r test:unit && pnpm test:storage",
+    "test:comparisons": "node scripts/comparison-smoke.mjs",
+    "test:cases": "node scripts/case-smoke.mjs",
+    "test:semantica": "tsx scripts/semantica-live.ts",
+    "test:storage": "node --import tsx --test scripts/storage-safety.test.ts",
+    "dev:portal": "pnpm --filter ontology-evaluation-portal dev",
+    "dev:server": "pnpm --filter ontology-evaluation-server dev",
+    "start:portal": "pnpm start",
+    "dev:ui": "pnpm dev:portal",
+    "dev:backend": "pnpm dev:server",
+    "dev:all": "concurrently --kill-others --names portal,api,worker \"pnpm dev:ui\" \"pnpm dev:backend\" \"pnpm worker\"",
+    "start:all": "concurrently --kill-others --names web,worker \"pnpm start\" \"pnpm worker\"",
+    "typecheck": "pnpm -r typecheck && tsc --noEmit",
+    "demo": "node scripts/demo.mjs",
+    "smoke:modeling": "node scripts/modeling-smoke.mjs"
   },
   "devDependencies": {
-    "concurrently": "^10.0.7"
+    "concurrently": "^10.0.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "@types/node": "^20.19.43",
+    "eslint": "^9.39.5",
+    "typescript-eslint": "^8.74.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "playwright": "^1.65.1"
+  },
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22.22.0"
   }
 }

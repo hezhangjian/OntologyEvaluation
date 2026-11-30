@@ -1,0 +1,13 @@
+.git
+.idea
+**/node_modules
+.venv*
+**/__pycache__
+**/*.pyc
+.env*
+data
+runs
+docs/corpus
+*.tsbuildinfo
+
+portal/dist

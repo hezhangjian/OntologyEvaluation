@@ -1,0 +1,3 @@
+# Official source reviewed for the Python API used by bridge.py (Semantica 0.8.0).
+# Core dependencies only; no [all], NLP model downloads or LLM providers.
+semantica @ git+https://github.com/semantica-agi/semantica.git@084a6d440ed12efbd47e4951887bb43193e2cbaf

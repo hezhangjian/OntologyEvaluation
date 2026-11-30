@@ -1,0 +1,13 @@
+{
+  "entities": [
+    { "id": "device-1", "type": "Device", "name": "Pump A", "properties": { "serial": "SYNTHETIC-A" } },
+    { "id": "device-2", "type": "Device", "name": "Pump B", "properties": { "serial": "SYNTHETIC-B" } },
+    { "id": "repair-1", "type": "RepairRecord", "name": "Seal replacement", "properties": { "status": "closed" } },
+    { "id": "repair-2", "type": "RepairRecord", "name": "Bearing replacement", "properties": { "status": "closed" } }
+  ],
+  "relationships": [
+    { "source": "repair-1", "target": "device-1", "type": "repairsDevice" },
+    { "source": "repair-2", "target": "device-2", "type": "repairsDevice" }
+  ],
+  "metadata": { "synthetic": true, "purpose": "No private source data; graph-to-ontology integration fixture." }
+}

@@ -1,0 +1,3 @@
+# The same reviewed framework with a tested, reproducible OpenAI SDK.
+-r requirements.txt
+openai==2.7.1

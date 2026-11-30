@@ -1,0 +1,7 @@
+This is a synthetic maintenance scenario, not private business data.
+
+The factory operates two devices: Pump A has serial number SYNTHETIC-A, and Pump B has serial number SYNTHETIC-B.
+A maintenance record identifies the device that was repaired and records the maintenance status.
+The first record describes a seal replacement on Pump A and has status closed.
+The second record describes a bearing replacement on Pump B and has status closed.
+Each maintenance record refers to exactly one device. A device may have multiple maintenance records.
