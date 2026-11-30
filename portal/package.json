@@ -1,0 +1,10 @@
+{
+  "name": "ontology-evaluation-portal",
+  "private": true,
+  "scripts": {
+  },
+  "dependencies": {
+  },
+  "devDependencies": {
+  }
+}

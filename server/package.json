@@ -1,0 +1,11 @@
+{
+  "name": "ontology-evaluation-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+  },
+  "dependencies": {
+  },
+  "devDependencies": {
+  }
+}
