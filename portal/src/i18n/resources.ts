@@ -3,6 +3,12 @@ export type LocaleResource<T> = {
 };
 
 export const enUS = {
+  language: {
+    english: "EN",
+    switchToChinese: "Switch to Chinese",
+    switchToEnglish: "Switch to English",
+    zhCNShort: "中文",
+  },
   sidebar: {
     collapse: "Collapse sidebar",
     expand: "Expand sidebar",
@@ -10,6 +16,12 @@ export const enUS = {
 } as const;
 
 export const zhCN: LocaleResource<typeof enUS> = {
+  language: {
+    english: "EN",
+    switchToChinese: "切换为中文",
+    switchToEnglish: "切换为英文",
+    zhCNShort: "中文",
+  },
   sidebar: {
     collapse: "收起侧边栏",
     expand: "展开侧边栏",
