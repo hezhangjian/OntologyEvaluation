@@ -2,9 +2,19 @@ export type LocaleResource<T> = {
   -readonly [Key in keyof T]: T[Key] extends string ? string : LocaleResource<T[Key]>;
 };
 
-export const enUS = {} as const;
+export const enUS = {
+  sidebar: {
+    collapse: "Collapse sidebar",
+    expand: "Expand sidebar",
+  },
+} as const;
 
-export const zhCN: LocaleResource<typeof enUS> = {};
+export const zhCN: LocaleResource<typeof enUS> = {
+  sidebar: {
+    collapse: "收起侧边栏",
+    expand: "展开侧边栏",
+  },
+};
 
 export const resources = {
   "en-US": {
