@@ -32,4 +32,3 @@
 - Use `limit` and `offset` query parameters for list APIs.
 - For paginated list APIs, return an `XxxPage` schema with `items`, `total`, `limit`, and `offset`.
 - Do not include `required` on `XxxPage` schemas.
-
