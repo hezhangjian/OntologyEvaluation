@@ -2,7 +2,7 @@ import { Fragment, useState, type MouseEvent } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink } from "react-router";
-import { navSections, primaryNavItems } from "../../navigation";
+import { navSections, primaryNavItems } from "@/navigation";
 import "./Sidebar.css";
 
 const SIDEBAR_COLLAPSED_KEY = "ontology-evaluation.sidebar-collapsed";

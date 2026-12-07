@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "dev": "vite --port 15051",
+    "dev": "vite",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

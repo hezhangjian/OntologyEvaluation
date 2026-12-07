@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { Route, Routes, useLocation } from "react-router";
-import { AppHeader } from "./components/app-header/AppHeader";
-import { Sidebar } from "./components/sidebar/Sidebar";
-import { findActiveNavItem } from "./navigation";
+import { AppHeader } from "@/components/app-header/AppHeader";
+import { Sidebar } from "@/components/sidebar/Sidebar";
+import { findActiveNavItem } from "@/navigation";
 import "./App.css";
 
 function App() {
