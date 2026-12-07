@@ -3,6 +3,7 @@
 
 # IDE
 .idea/**
+!.idea/icon.svg
 .vscode/**
 !.vscode/extensions.json
 **.iml
