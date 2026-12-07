@@ -12,6 +12,7 @@
 
 .sidebar.is-collapsed {
   width: var(--sidebar-collapsed-width);
+  cursor: ew-resize;
 }
 
 .sidebar-header {
@@ -67,6 +68,25 @@
 .sidebar-toggle:hover {
   color: var(--text-primary);
   background: var(--control-hover-bg);
+}
+
+.sidebar-collapsed-logo {
+  width: 38px;
+  height: 38px;
+}
+
+.sidebar-collapsed-open-icon {
+  display: none;
+}
+
+.sidebar.is-collapsed:hover .sidebar-collapsed-logo,
+.sidebar.is-collapsed .sidebar-toggle:focus-visible .sidebar-collapsed-logo {
+  display: none;
+}
+
+.sidebar.is-collapsed:hover .sidebar-collapsed-open-icon,
+.sidebar.is-collapsed .sidebar-toggle:focus-visible .sidebar-collapsed-open-icon {
+  display: block;
 }
 
 .sidebar-divider {
