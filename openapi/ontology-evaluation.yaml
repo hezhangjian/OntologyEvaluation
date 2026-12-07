@@ -1,0 +1,7 @@
+openapi: 3.0.3
+info:
+  title: OntologyEvaluation API
+  version: 0.0.1
+  description: API of the OntologyEvaluation server.
+servers:
+  - url: http://localhost:15052

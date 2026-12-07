@@ -1,11 +1,12 @@
 {
-  "name": "ontology-evaluation-portal",
+  "name": "@ontology-evaluation/portal",
   "version": "0.0.1",
   "private": true,
   "scripts": {
     "dev": "vite --port 15051"
   },
   "dependencies": {
+    "@ontology-evaluation/api": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

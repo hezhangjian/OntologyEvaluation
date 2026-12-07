@@ -1,5 +1,5 @@
 {
-  "name": "ontology-evaluation-server",
+  "name": "@ontology-evaluation/server",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -11,6 +11,7 @@
     "pino-pretty": "^13.2.0"
   },
   "devDependencies": {
+    "@ontology-evaluation/api": "workspace:*",
     "@types/node": "^22.20.7",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"

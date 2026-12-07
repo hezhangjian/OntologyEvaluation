@@ -1,5 +1,6 @@
 packages:
   - portal
   - server
+  - packages/*
 allowBuilds:
   esbuild: true
