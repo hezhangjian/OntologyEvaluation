@@ -2,8 +2,8 @@ import { Fragment, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { LanguageToggle } from "../language-toggle/LanguageToggle";
-import { ThemeToggle } from "../theme-toggle/ThemeToggle";
+import { LanguageToggle } from "@/components/language-toggle/LanguageToggle";
+import { ThemeToggle } from "@/components/theme-toggle/ThemeToggle";
 import "./AppHeader.css";
 
 export interface HeaderBreadcrumbItem {

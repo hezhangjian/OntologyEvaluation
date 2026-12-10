@@ -6,7 +6,7 @@ import {
   themeModes,
   useThemeMode,
   type ThemeMode,
-} from "../../theme";
+} from "@/theme";
 import "./ThemeToggle.css";
 
 const MODE_ICONS: Record<ThemeMode, LucideIcon> = {
