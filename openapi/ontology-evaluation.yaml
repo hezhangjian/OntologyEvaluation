@@ -5,3 +5,4 @@ info:
   description: API of the OntologyEvaluation server.
 servers:
   - url: http://localhost:15052
+paths: {}

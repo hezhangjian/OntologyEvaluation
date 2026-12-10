@@ -8,14 +8,11 @@
     "./client": "./src/client.ts"
   },
   "scripts": {
-    "gen": "openapi-typescript ../../openapi/ontology-evaluation.yaml -o src/schema.gen.ts",
+    "gen": "orval --config ./orval.config.ts",
     "typecheck": "tsc --noEmit"
   },
-  "dependencies": {
-    "openapi-fetch": "^0.14.0"
-  },
   "devDependencies": {
-    "openapi-typescript": "^7.9.1",
+    "orval": "^8.52.0",
     "typescript": "^7.0.2"
   }
 }

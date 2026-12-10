@@ -68,6 +68,10 @@ jobs:
           node-version: "24"
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Check OpenAPI generated types
+        run: |
+          pnpm gen:api
+          git diff --exit-code
       - name: Typecheck
         run: pnpm typecheck
       - name: Build
