@@ -1,1 +1,1 @@
-export type {paths, components, operations} from './schema.gen.js';
+export * from './schema.gen.js';
