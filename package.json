@@ -3,10 +3,12 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
+    "build": "pnpm -r --if-present run build",
     "dev": "concurrently --kill-others --names portal,server \"pnpm dev:portal\" \"pnpm dev:server\"",
     "dev:portal": "pnpm --filter @ontology-evaluation/portal dev",
     "dev:server": "pnpm --filter @ontology-evaluation/server dev",
-    "gen:api": "pnpm --filter @ontology-evaluation/api gen"
+    "gen:api": "pnpm --filter @ontology-evaluation/api gen",
+    "typecheck": "pnpm -r --if-present run typecheck"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"
