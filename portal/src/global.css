@@ -9,8 +9,9 @@
   --text-muted: #6b7280;
   --control-hover-bg: #f1f3f5;
 
-  --sidebar-width: 264px;
-  --sidebar-collapsed-width: 72px;
+  --header-height: 52px;
+  --sidebar-width: 256px;
+  --sidebar-collapsed-width: 56px;
 
   color: var(--text-primary);
   background: var(--surface-canvas);

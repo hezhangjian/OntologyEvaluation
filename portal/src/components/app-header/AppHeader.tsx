@@ -1,0 +1,70 @@
+import { Fragment, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { LanguageToggle } from "../language-toggle/LanguageToggle";
+import "./AppHeader.css";
+
+export interface HeaderBreadcrumbItem {
+  href?: string;
+  label: string;
+}
+
+export interface AppHeaderProps {
+  actions?: ReactNode;
+  breadcrumbs?: readonly HeaderBreadcrumbItem[];
+}
+
+export function AppHeader({ actions, breadcrumbs }: AppHeaderProps) {
+  const { t } = useTranslation();
+  const items: readonly HeaderBreadcrumbItem[] =
+    breadcrumbs && breadcrumbs.length > 0
+      ? breadcrumbs
+      : [{ label: t("header.overview") }];
+
+  return (
+    <header className="app-header">
+      <nav
+        aria-label={t("header.breadcrumbLabel")}
+        className="app-header-breadcrumbs"
+      >
+        <ol className="app-header-breadcrumb-list">
+          {items.map((item, index) => {
+            const isCurrent = index === items.length - 1;
+            return (
+              <Fragment key={`${item.label}-${index}`}>
+                {index > 0 && (
+                  <li aria-hidden="true" className="app-header-breadcrumb-sep">
+                    <ChevronRight size={14} />
+                  </li>
+                )}
+                <li className="app-header-breadcrumb-item">
+                  {item.href && !isCurrent ? (
+                    <a className="app-header-breadcrumb-link" href={item.href}>
+                      {item.label}
+                    </a>
+                  ) : (
+                    <span
+                      aria-current={isCurrent ? "page" : undefined}
+                      className={
+                        isCurrent
+                          ? "app-header-breadcrumb-current"
+                          : "app-header-breadcrumb-parent"
+                      }
+                    >
+                      {item.label}
+                    </span>
+                  )}
+                </li>
+              </Fragment>
+            );
+          })}
+        </ol>
+      </nav>
+
+      <div className="app-header-utilities">
+        {actions && <div className="app-header-actions">{actions}</div>}
+        <LanguageToggle />
+      </div>
+    </header>
+  );
+}
