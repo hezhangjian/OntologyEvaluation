@@ -19,7 +19,7 @@
 }
 
 .language-toggle:hover {
-  border-color: #cfd5df;
+  border-color: var(--control-hover-border);
   color: var(--text-primary);
   background: var(--control-hover-bg);
 }

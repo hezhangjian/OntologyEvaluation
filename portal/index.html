@@ -5,6 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/ontology-evaluation-icon.svg" />
     <title>OntologyEvaluation</title>
+    <script>
+      (() => {
+        try {
+          const stored = window.localStorage.getItem("ontology-evaluation.theme");
+          const prefersDark =
+            typeof window.matchMedia === "function" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches;
+          const resolved =
+            stored === "light" || stored === "dark"
+              ? stored
+              : prefersDark
+                ? "dark"
+                : "light";
+          const root = document.documentElement;
+          root.classList.toggle("dark", resolved === "dark");
+          root.dataset.theme = resolved;
+          root.style.colorScheme = resolved;
+        } catch {
+          // Ignore storage access failures before app boot.
+        }
+      })();
+    </script>
   </head>
 
   <body>

@@ -17,6 +17,12 @@ export const enUS = {
     collapse: "Collapse sidebar",
     expand: "Expand sidebar",
   },
+  theme: {
+    dark: "Dark mode",
+    groupLabel: "Theme mode",
+    light: "Light mode",
+    system: "System mode",
+  },
 } as const;
 
 export const zhCN: LocaleResource<typeof enUS> = {
@@ -33,6 +39,12 @@ export const zhCN: LocaleResource<typeof enUS> = {
   sidebar: {
     collapse: "收起侧边栏",
     expand: "展开侧边栏",
+  },
+  theme: {
+    dark: "夜间模式",
+    groupLabel: "主题模式",
+    light: "日间模式",
+    system: "系统模式",
   },
 };
 
