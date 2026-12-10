@@ -1,4 +1,4 @@
-import { LanguageToggle } from "./components/language-toggle/LanguageToggle";
+import { AppHeader } from "./components/app-header/AppHeader";
 import { Sidebar } from "./components/sidebar/Sidebar";
 import "./App.css";
 
@@ -7,9 +7,7 @@ function App() {
     <div className="app-shell">
       <Sidebar />
       <div className="app-workspace">
-        <header className="app-header">
-          <LanguageToggle />
-        </header>
+        <AppHeader />
         <main className="app-content" />
       </div>
     </div>

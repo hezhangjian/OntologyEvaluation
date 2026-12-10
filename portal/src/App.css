@@ -11,16 +11,6 @@
   min-width: 0;
 }
 
-.app-header {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  height: 77px;
-  padding: 0 24px;
-  background: var(--surface-canvas);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
 .app-content {
   flex: 1;
   min-width: 0;

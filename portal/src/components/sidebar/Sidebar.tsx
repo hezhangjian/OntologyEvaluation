@@ -64,11 +64,7 @@ export function Sidebar() {
               className="sidebar-logo"
               src="/ontology-evaluation-icon.svg"
             />
-            <h1 className="sidebar-title">
-              Ontology
-              <br />
-              Evaluation
-            </h1>
+            <span className="sidebar-title">Ontology Evaluation</span>
           </div>
         )}
 
@@ -90,16 +86,14 @@ export function Sidebar() {
               <PanelLeftOpen
                 aria-hidden="true"
                 className="sidebar-collapsed-open-icon"
-                size={20}
+                size={18}
               />
             </>
           ) : (
-            <PanelLeftClose aria-hidden="true" size={20} />
+            <PanelLeftClose aria-hidden="true" size={18} />
           )}
         </button>
       </div>
-
-      <div className="sidebar-divider" />
     </aside>
   );
 }

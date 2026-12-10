@@ -3,6 +3,10 @@ export type LocaleResource<T> = {
 };
 
 export const enUS = {
+  header: {
+    breadcrumbLabel: "Breadcrumb",
+    overview: "Overview",
+  },
   language: {
     english: "EN",
     switchToChinese: "Switch to Chinese",
@@ -16,6 +20,10 @@ export const enUS = {
 } as const;
 
 export const zhCN: LocaleResource<typeof enUS> = {
+  header: {
+    breadcrumbLabel: "面包屑导航",
+    overview: "概览",
+  },
   language: {
     english: "EN",
     switchToChinese: "切换为中文",
