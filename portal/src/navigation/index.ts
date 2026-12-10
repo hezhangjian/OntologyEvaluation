@@ -55,10 +55,6 @@ export const primaryNavItems: readonly NavItem[] = [
 ];
 
 export function findActiveNavItem(pathname: string): NavItem | undefined {
-  if (pathname === "/") {
-    return primaryNavItems[0];
-  }
-
   return primaryNavItems.find(
     (item) => matchPath({ end: false, path: item.href }, pathname) !== null,
   );

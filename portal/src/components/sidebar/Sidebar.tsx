@@ -59,7 +59,7 @@ export function Sidebar() {
     >
       <div className="sidebar-header">
         {!collapsed && (
-          <Link className="sidebar-brand" to="/evaluations">
+          <Link className="sidebar-brand" to="/">
             <img
               alt=""
               aria-hidden="true"

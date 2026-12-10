@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Navigate, Route, Routes, useLocation } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import { AppHeader } from "./components/app-header/AppHeader";
 import { Sidebar } from "./components/sidebar/Sidebar";
 import { findActiveNavItem } from "./navigation";
@@ -11,7 +11,9 @@ function App() {
   const activeItem = findActiveNavItem(pathname);
   const breadcrumbs = activeItem
     ? [{ label: t(`nav.${activeItem.key}`) }]
-    : [];
+    : pathname === "/"
+      ? undefined
+      : [];
 
   return (
     <div className="app-shell">
@@ -20,7 +22,7 @@ function App() {
         <AppHeader breadcrumbs={breadcrumbs} />
         <main className="app-content">
           <Routes>
-            <Route element={<Navigate replace to="/evaluations" />} path="/" />
+            <Route element={null} path="/" />
             <Route element={null} path="/evaluations/*" />
             <Route element={null} path="/reports/*" />
             <Route element={null} path="/datasets/*" />
