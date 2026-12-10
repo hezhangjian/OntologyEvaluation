@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --port 15051"
+    "build": "vite build",
+    "dev": "vite --port 15051",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@heroui/styles": "^3.2.8",
