@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { LanguageToggle } from "../language-toggle/LanguageToggle";
+import { ThemeToggle } from "../theme-toggle/ThemeToggle";
 import "./AppHeader.css";
 
 export interface HeaderBreadcrumbItem {
@@ -63,6 +64,7 @@ export function AppHeader({ actions, breadcrumbs }: AppHeaderProps) {
 
       <div className="app-header-utilities">
         {actions && <div className="app-header-actions">{actions}</div>}
+        <ThemeToggle />
         <LanguageToggle />
       </div>
     </header>
