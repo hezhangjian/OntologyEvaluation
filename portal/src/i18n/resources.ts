@@ -13,9 +13,16 @@ export const enUS = {
     switchToEnglish: "Switch to English",
     zhCNShort: "中文",
   },
+  nav: {
+    datasets: "Datasets",
+    evaluations: "Evaluations",
+    platforms: "Platforms",
+    reports: "Reports",
+  },
   sidebar: {
     collapse: "Collapse sidebar",
     expand: "Expand sidebar",
+    navLabel: "Primary navigation",
   },
   theme: {
     dark: "Dark mode",
@@ -36,9 +43,16 @@ export const zhCN: LocaleResource<typeof enUS> = {
     switchToEnglish: "切换为英文",
     zhCNShort: "中文",
   },
+  nav: {
+    datasets: "数据集",
+    evaluations: "评测",
+    platforms: "平台",
+    reports: "报告",
+  },
   sidebar: {
     collapse: "收起侧边栏",
     expand: "展开侧边栏",
+    navLabel: "主导航",
   },
   theme: {
     dark: "夜间模式",

@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { LanguageToggle } from "../language-toggle/LanguageToggle";
 import { ThemeToggle } from "../theme-toggle/ThemeToggle";
 import "./AppHeader.css";
@@ -15,12 +16,14 @@ export interface AppHeaderProps {
   breadcrumbs?: readonly HeaderBreadcrumbItem[];
 }
 
+function isExternalHref(href: string): boolean {
+  return /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(href);
+}
+
 export function AppHeader({ actions, breadcrumbs }: AppHeaderProps) {
   const { t } = useTranslation();
   const items: readonly HeaderBreadcrumbItem[] =
-    breadcrumbs && breadcrumbs.length > 0
-      ? breadcrumbs
-      : [{ label: t("header.overview") }];
+    breadcrumbs ?? [{ label: t("header.overview") }];
 
   return (
     <header className="app-header">
@@ -31,6 +34,7 @@ export function AppHeader({ actions, breadcrumbs }: AppHeaderProps) {
         <ol className="app-header-breadcrumb-list">
           {items.map((item, index) => {
             const isCurrent = index === items.length - 1;
+            const itemHref = item.href;
             return (
               <Fragment key={`${item.label}-${index}`}>
                 {index > 0 && (
@@ -39,10 +43,22 @@ export function AppHeader({ actions, breadcrumbs }: AppHeaderProps) {
                   </li>
                 )}
                 <li className="app-header-breadcrumb-item">
-                  {item.href && !isCurrent ? (
-                    <a className="app-header-breadcrumb-link" href={item.href}>
-                      {item.label}
-                    </a>
+                  {itemHref && !isCurrent ? (
+                    isExternalHref(itemHref) ? (
+                      <a
+                        className="app-header-breadcrumb-link"
+                        href={itemHref}
+                      >
+                        {item.label}
+                      </a>
+                    ) : (
+                      <Link
+                        className="app-header-breadcrumb-link"
+                        to={itemHref}
+                      >
+                        {item.label}
+                      </Link>
+                    )
                   ) : (
                     <span
                       aria-current={isCurrent ? "page" : undefined}

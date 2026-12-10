@@ -11,6 +11,7 @@
   --text-primary: #111827;
   --text-muted: #6b7280;
   --control-hover-bg: #f1f3f5;
+  --nav-active-bg: #eceef2;
   --control-active-shadow: 0 1px 2px rgb(15 23 42 / 8%);
 
   --header-height: 52px;
@@ -38,6 +39,7 @@
   --text-primary: #f3f4f6;
   --text-muted: #9ca3af;
   --control-hover-bg: #1e232c;
+  --nav-active-bg: #232934;
   --control-active-shadow: 0 1px 2px rgb(0 0 0 / 28%);
 
   color-scheme: dark;

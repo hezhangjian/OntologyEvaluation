@@ -1,0 +1,65 @@
+import {
+  Database,
+  FileCheck,
+  FlaskConical,
+  Server,
+  type LucideIcon,
+} from "lucide-react";
+import { matchPath } from "react-router";
+
+export const navKeys = [
+  "evaluations",
+  "reports",
+  "datasets",
+  "platforms",
+] as const;
+
+export type NavKey = (typeof navKeys)[number];
+
+export const navSections = ["workflow", "foundation"] as const;
+
+export type NavSection = (typeof navSections)[number];
+
+export interface NavItem {
+  href: string;
+  icon: LucideIcon;
+  key: NavKey;
+  section: NavSection;
+}
+
+export const primaryNavItems: readonly NavItem[] = [
+  {
+    href: "/evaluations",
+    icon: FlaskConical,
+    key: "evaluations",
+    section: "workflow",
+  },
+  {
+    href: "/reports",
+    icon: FileCheck,
+    key: "reports",
+    section: "workflow",
+  },
+  {
+    href: "/datasets",
+    icon: Database,
+    key: "datasets",
+    section: "foundation",
+  },
+  {
+    href: "/platforms",
+    icon: Server,
+    key: "platforms",
+    section: "foundation",
+  },
+];
+
+export function findActiveNavItem(pathname: string): NavItem | undefined {
+  if (pathname === "/") {
+    return primaryNavItems[0];
+  }
+
+  return primaryNavItems.find(
+    (item) => matchPath({ end: false, path: item.href }, pathname) !== null,
+  );
+}

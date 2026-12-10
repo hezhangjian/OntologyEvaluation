@@ -1,6 +1,8 @@
-import { useState, type MouseEvent } from "react";
+import { Fragment, useState, type MouseEvent } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Link, NavLink } from "react-router";
+import { navSections, primaryNavItems } from "../../navigation";
 import "./Sidebar.css";
 
 const SIDEBAR_COLLAPSED_KEY = "ontology-evaluation.sidebar-collapsed";
@@ -57,7 +59,7 @@ export function Sidebar() {
     >
       <div className="sidebar-header">
         {!collapsed && (
-          <div className="sidebar-brand">
+          <Link className="sidebar-brand" to="/evaluations">
             <img
               alt=""
               aria-hidden="true"
@@ -65,7 +67,7 @@ export function Sidebar() {
               src="/ontology-evaluation-icon.svg"
             />
             <span className="sidebar-title">Ontology Evaluation</span>
-          </div>
+          </Link>
         )}
 
         <button
@@ -94,6 +96,51 @@ export function Sidebar() {
           )}
         </button>
       </div>
+
+      <nav aria-label={t("sidebar.navLabel")} className="sidebar-nav">
+        {navSections.map((section, sectionIndex) => {
+          const sectionItems = primaryNavItems.filter(
+            (item) => item.section === section,
+          );
+
+          return (
+            <Fragment key={section}>
+              {sectionIndex > 0 && (
+                <div aria-hidden="true" className="sidebar-nav-divider" />
+              )}
+              <div className="sidebar-nav-section">
+                {sectionItems.map((item) => {
+                  const Icon = item.icon;
+                  const label = t(`nav.${item.key}`);
+
+                  return (
+                    <NavLink
+                      aria-label={collapsed ? label : undefined}
+                      className={({ isActive }) =>
+                        isActive
+                          ? "sidebar-nav-link is-active"
+                          : "sidebar-nav-link"
+                      }
+                      key={item.key}
+                      title={collapsed ? label : undefined}
+                      to={item.href}
+                    >
+                      <Icon
+                        aria-hidden="true"
+                        className="sidebar-nav-icon"
+                        size={18}
+                      />
+                      {!collapsed && (
+                        <span className="sidebar-nav-label">{label}</span>
+                      )}
+                    </NavLink>
+                  );
+                })}
+              </div>
+            </Fragment>
+          );
+        })}
+      </nav>
     </aside>
   );
 }
