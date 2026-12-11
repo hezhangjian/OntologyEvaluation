@@ -5,4 +5,181 @@ info:
   description: API of the OntologyEvaluation server.
 servers:
   - url: http://localhost:15052
-paths: {}
+tags:
+  - name: Platform
+    description: Ontology platforms.
+
+paths:
+  /api/v1/platforms:
+    get:
+      tags:
+        - Platform
+      operationId: listPlatforms
+      summary: List Platforms
+      description: Lists Platforms with pagination.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated Platforms.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+    post:
+      tags:
+        - Platform
+      operationId: createPlatform
+      summary: Create a Platform
+      description: Creates a Platform.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePlatformReq"
+      responses:
+        "201":
+          description: Created Platform.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Platform"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/platforms/{platformId}:
+    parameters:
+      - $ref: "#/components/parameters/PlatformId"
+    get:
+      tags:
+        - Platform
+      operationId: getPlatform
+      summary: Get a Platform
+      description: Gets a Platform.
+      responses:
+        "200":
+          description: Platform.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Platform"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags:
+        - Platform
+      operationId: updatePlatform
+      summary: Update a Platform
+      description: Updates a Platform.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePlatformReq"
+      responses:
+        "200":
+          description: Updated Platform.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Platform"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags:
+        - Platform
+      operationId: deletePlatform
+      summary: Delete a Platform
+      description: Deletes a Platform.
+      responses:
+        "204":
+          description: Deleted Platform.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    Offset:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    PlatformId:
+      name: platformId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
+
+  responses:
+    BadRequest:
+      description: Invalid request.
+    NotFound:
+      description: Resource not found.
+
+  schemas:
+    CreatePlatformReq:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+        description:
+          type: string
+          maxLength: 1024
+
+    UpdatePlatformReq:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+        description:
+          type: string
+          maxLength: 1024
+
+    Platform:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+
+    PlatformPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Platform"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
