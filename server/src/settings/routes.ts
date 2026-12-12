@@ -1,26 +1,108 @@
+import {
+  LlmProvider,
+  type ListLlmModelsReq,
+  type UpdateLlmSettingsReq,
+} from '@ontology-evaluation/api/types';
 import type { FastifyInstance } from 'fastify';
 import {
+  fetchLlmModels,
+  isSameHttpOrigin,
+  UpstreamLlmModelsError,
+} from './llm-models.js';
+import {
   ensureSystemSettingsTable,
+  isValidHttpUrl,
   readLlmSettings,
+  readStoredLlmSettings,
   saveLlmSettings,
-  validateUpdateLlmSettingsReq,
 } from './llm-store.js';
+
+const llmConnectionFields = {
+  provider: { type: 'string', enum: Object.values(LlmProvider) },
+  baseUrl: { type: 'string', minLength: 1, maxLength: 512, pattern: '\\S' },
+  apiKey: { type: 'string', maxLength: 512 },
+} as const;
+
+const updateLlmSettingsBodySchema = {
+  type: 'object',
+  required: ['provider', 'baseUrl', 'model'],
+  properties: {
+    ...llmConnectionFields,
+    model: { type: 'string', minLength: 1, maxLength: 128, pattern: '\\S' },
+    clearApiKey: { type: 'boolean' },
+    temperature: { type: 'number', minimum: 0, maximum: 2 },
+    timeoutSeconds: { type: 'integer', minimum: 1, maximum: 600 },
+  },
+} as const;
+
+const listLlmModelsBodySchema = {
+  type: 'object',
+  required: ['provider', 'baseUrl'],
+  properties: {
+    ...llmConnectionFields,
+    useStoredApiKey: { type: 'boolean' },
+  },
+} as const;
 
 export async function registerSettingsRoutes(
   app: FastifyInstance,
 ): Promise<void> {
   ensureSystemSettingsTable(app.db);
 
-  app.get('/api/v1/settings/llm', async () => {
-    return readLlmSettings(app.db);
-  });
+  app.get('/api/v1/settings/llm', async () => readLlmSettings(app.db));
 
-  app.put('/api/v1/settings/llm', async (request, reply) => {
-    const validation = validateUpdateLlmSettingsReq(request.body);
-    if (!validation.ok) {
-      return reply.code(400).send({ message: validation.message });
-    }
+  app.put<{ Body: UpdateLlmSettingsReq }>(
+    '/api/v1/settings/llm',
+    { schema: { body: updateLlmSettingsBodySchema } },
+    async (request, reply) => {
+      if (!isValidHttpUrl(request.body.baseUrl.trim())) {
+        return reply
+          .code(400)
+          .send({ message: 'baseUrl must be a valid HTTP or HTTPS URL.' });
+      }
+      return saveLlmSettings(app.db, request.body);
+    },
+  );
 
-    return saveLlmSettings(app.db, validation.value);
-  });
+  app.post<{ Body: ListLlmModelsReq }>(
+    '/api/v1/settings/llm/list-models',
+    { schema: { body: listLlmModelsBodySchema } },
+    async (request, reply) => {
+      const baseUrl = request.body.baseUrl.trim();
+      if (!isValidHttpUrl(baseUrl)) {
+        return reply
+          .code(400)
+          .send({ message: 'baseUrl must be a valid HTTP or HTTPS URL.' });
+      }
+
+      const trimmedApiKey = request.body.apiKey?.trim() ?? '';
+      let resolvedApiKey = '';
+      if (trimmedApiKey.length > 0) {
+        resolvedApiKey = trimmedApiKey;
+      } else if (request.body.useStoredApiKey !== false) {
+        const stored = readStoredLlmSettings(app.db);
+        // Only reuse the stored API key when the target origin matches the saved Base URL
+        // so stored credentials are never sent to an arbitrary third-party host.
+        if (stored.apiKey && isSameHttpOrigin(baseUrl, stored.baseUrl)) {
+          resolvedApiKey = stored.apiKey;
+        }
+      }
+
+      try {
+        const items = await fetchLlmModels({
+          provider: request.body.provider,
+          baseUrl,
+          apiKey: resolvedApiKey,
+        });
+        return { items };
+      } catch (error) {
+        if (error instanceof UpstreamLlmModelsError) {
+          return reply.code(502).send({ message: error.message });
+        }
+        return reply
+          .code(502)
+          .send({ message: 'Failed to fetch available models.' });
+      }
+    },
+  );
 }
