@@ -11,7 +11,6 @@ export interface StoredLlmSettings {
   model: string;
   apiKey: string;
   temperature: number;
-  maxTokens: number;
   timeoutSeconds: number;
 }
 
@@ -28,8 +27,7 @@ const DEFAULT_LLM_SETTINGS: StoredLlmSettings = {
   model: '',
   apiKey: '',
   temperature: 0.2,
-  maxTokens: 4096,
-  timeoutSeconds: 60,
+  timeoutSeconds: 120,
 };
 
 export function ensureSystemSettingsTable(db: DatabaseSync): void {
@@ -73,7 +71,6 @@ export function toPublicLlmSettings(stored: StoredLlmSettings): LlmSettings {
     apiKeyConfigured: stored.apiKey.length > 0,
     apiKeyMasked: maskApiKey(stored.apiKey),
     temperature: stored.temperature,
-    maxTokens: stored.maxTokens,
     timeoutSeconds: stored.timeoutSeconds,
   };
 }
@@ -152,22 +149,6 @@ export function validateUpdateLlmSettingsReq(
     temperature = input.temperature;
   }
 
-  let maxTokens: number | undefined;
-  if (input.maxTokens !== undefined) {
-    if (
-      typeof input.maxTokens !== 'number' ||
-      !Number.isInteger(input.maxTokens) ||
-      input.maxTokens < 1 ||
-      input.maxTokens > 1000000
-    ) {
-      return {
-        ok: false,
-        message: 'maxTokens must be an integer between 1 and 1000000.',
-      };
-    }
-    maxTokens = input.maxTokens;
-  }
-
   let timeoutSeconds: number | undefined;
   if (input.timeoutSeconds !== undefined) {
     if (
@@ -193,7 +174,6 @@ export function validateUpdateLlmSettingsReq(
       apiKey,
       clearApiKey,
       temperature,
-      maxTokens,
       timeoutSeconds,
     },
   };
@@ -226,10 +206,6 @@ function parseStoredValue(raw: unknown): StoredLlmSettings {
       Number.isFinite(parsed.temperature)
         ? parsed.temperature
         : DEFAULT_LLM_SETTINGS.temperature,
-    maxTokens:
-      typeof parsed.maxTokens === 'number' && Number.isInteger(parsed.maxTokens)
-        ? parsed.maxTokens
-        : DEFAULT_LLM_SETTINGS.maxTokens,
     timeoutSeconds:
       typeof parsed.timeoutSeconds === 'number' &&
       Number.isInteger(parsed.timeoutSeconds)
@@ -277,7 +253,6 @@ export function saveLlmSettings(
     model: req.model,
     apiKey: nextApiKey,
     temperature: req.temperature ?? current.temperature,
-    maxTokens: req.maxTokens ?? current.maxTokens,
     timeoutSeconds: req.timeoutSeconds ?? current.timeoutSeconds,
   };
 

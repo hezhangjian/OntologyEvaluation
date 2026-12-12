@@ -52,7 +52,6 @@ export interface LlmSettings {
   apiKeyConfigured?: boolean;
   apiKeyMasked?: string;
   temperature?: number;
-  maxTokens?: number;
   timeoutSeconds?: number;
 }
 
@@ -76,11 +75,6 @@ export interface UpdateLlmSettingsReq {
      * @maximum 2
      */
   temperature?: number;
-  /**
-     * @minimum 1
-     * @maximum 1000000
-     */
-  maxTokens?: number;
   /**
      * @minimum 1
      * @maximum 600
