@@ -6,6 +6,8 @@
 
 ## Quick Start
 
+Requires **Node.js >= 24** and **pnpm**.
+
 ```bash
 pnpm install
 pnpm dev

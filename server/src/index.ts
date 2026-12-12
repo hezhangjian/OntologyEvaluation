@@ -20,7 +20,7 @@ const app = Fastify({
 
 app.decorate('db', db);
 app.addHook('onClose', async () => {
-  db.close();
+  db.$client.close();
 });
 
 const start = async () => {

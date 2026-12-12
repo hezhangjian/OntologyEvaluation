@@ -2,6 +2,9 @@
   "name": "ontology-evaluation",
   "version": "0.0.1",
   "private": true,
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "build": "pnpm -r --if-present run build",
     "dev": "concurrently --kill-others --names portal,server \"pnpm dev:portal\" \"pnpm dev:server\"",

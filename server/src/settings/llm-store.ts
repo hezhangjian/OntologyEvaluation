@@ -1,9 +1,11 @@
-import type { DatabaseSync } from 'node:sqlite';
 import {
   LlmProvider,
   type LlmSettings,
   type UpdateLlmSettingsReq,
 } from '@ontology-evaluation/api/types';
+import { eq } from 'drizzle-orm';
+import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import type { AppDatabase } from '../db/index.js';
 
 export interface StoredLlmSettings {
   provider: LlmProvider;
@@ -14,9 +16,10 @@ export interface StoredLlmSettings {
   timeoutSeconds: number;
 }
 
-interface SystemSettingRow {
-  value: string;
-}
+export const systemSettings = sqliteTable('system_settings', {
+  key: text('key').primaryKey(),
+  value: text('value', { mode: 'json' }).$type<unknown>().notNull(),
+});
 
 const LLM_SETTING_KEY = 'llm';
 const VALID_PROVIDERS = new Set<string>(Object.values(LlmProvider));
@@ -30,8 +33,8 @@ const DEFAULT_LLM_SETTINGS: StoredLlmSettings = {
   timeoutSeconds: 120,
 };
 
-export function ensureSystemSettingsTable(db: DatabaseSync): void {
-  db.exec(`
+export function ensureSystemSettingsTable(db: AppDatabase): void {
+  db.$client.exec(`
     CREATE TABLE IF NOT EXISTS system_settings (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
@@ -214,28 +217,26 @@ function parseStoredValue(raw: unknown): StoredLlmSettings {
   };
 }
 
-export function readStoredLlmSettings(db: DatabaseSync): StoredLlmSettings {
+export function readStoredLlmSettings(db: AppDatabase): StoredLlmSettings {
   const row = db
-    .prepare(
-      `SELECT value
-       FROM system_settings
-       WHERE key = ?`,
-    )
-    .get(LLM_SETTING_KEY) as SystemSettingRow | undefined;
+    .select({ value: systemSettings.value })
+    .from(systemSettings)
+    .where(eq(systemSettings.key, LLM_SETTING_KEY))
+    .get();
 
   if (!row) {
     return { ...DEFAULT_LLM_SETTINGS };
   }
 
-  return parseStoredValue(JSON.parse(row.value));
+  return parseStoredValue(row.value);
 }
 
-export function readLlmSettings(db: DatabaseSync): LlmSettings {
+export function readLlmSettings(db: AppDatabase): LlmSettings {
   return toPublicLlmSettings(readStoredLlmSettings(db));
 }
 
 export function saveLlmSettings(
-  db: DatabaseSync,
+  db: AppDatabase,
   req: UpdateLlmSettingsReq,
 ): LlmSettings {
   const current = readStoredLlmSettings(db);
@@ -256,12 +257,13 @@ export function saveLlmSettings(
     timeoutSeconds: req.timeoutSeconds ?? current.timeoutSeconds,
   };
 
-  db.prepare(
-    `INSERT INTO system_settings (key, value)
-     VALUES (?, ?)
-     ON CONFLICT(key) DO UPDATE SET
-       value = excluded.value`,
-  ).run(LLM_SETTING_KEY, JSON.stringify(next));
+  db.insert(systemSettings)
+    .values({ key: LLM_SETTING_KEY, value: next })
+    .onConflictDoUpdate({
+      target: systemSettings.key,
+      set: { value: next },
+    })
+    .run();
 
   return toPublicLlmSettings(next);
 }
