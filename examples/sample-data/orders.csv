@@ -1,0 +1,4 @@
+order_id,customer_id,product_line,amount,order_status
+O101,C01,工业传感器,128500,已交付
+O102,C02,边缘网关,86000,待验收
+O103,C03,控制模组,215000,已交付
