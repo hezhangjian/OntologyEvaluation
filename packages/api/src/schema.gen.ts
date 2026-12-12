@@ -82,6 +82,27 @@ export interface UpdateLlmSettingsReq {
   timeoutSeconds?: number;
 }
 
+export interface ListLlmModelsReq {
+  provider: LlmProvider;
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  baseUrl: string;
+  /** @maxLength 512 */
+  apiKey?: string;
+  useStoredApiKey?: boolean;
+}
+
+export interface LlmModel {
+  id?: string;
+  displayName?: string;
+}
+
+export interface LlmModelList {
+  items?: LlmModel[];
+}
+
 /**
  * Invalid request.
  */
@@ -91,6 +112,11 @@ export type BadRequestResponse = void;
  * Resource not found.
  */
 export type NotFoundResponse = void;
+
+/**
+ * Upstream service request failed.
+ */
+export type BadGatewayResponse = void;
 
 export type LimitParameter = number;
 

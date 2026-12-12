@@ -4,7 +4,9 @@
  */
 import type {
   CreatePlatformReq,
+  ListLlmModelsReq,
   ListPlatformsParams,
+  LlmModelList,
   LlmSettings,
   Platform,
   PlatformPage,
@@ -211,5 +213,28 @@ export const updateLlmSettings = async (updateLlmSettingsReq: UpdateLlmSettingsR
   {
     ...options,
     ...jsonRequestOptions('PUT', updateLlmSettingsReq, options?.headers)
+  }
+);}
+
+
+
+export const getListLlmModelsUrl = () => {
+
+
+
+
+  return `/api/v1/settings/llm/list-models`
+}
+
+/**
+ * Lists available models for the given LLM settings.
+ * @summary List LLM Models
+ */
+export const listLlmModels = async (listLlmModelsReq: ListLlmModelsReq, options?: Parameters<typeof apiFetch>[1]): Promise<LlmModelList> => {
+
+  return apiFetch<LlmModelList>(getListLlmModelsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', listLlmModelsReq, options?.headers)
   }
 );}

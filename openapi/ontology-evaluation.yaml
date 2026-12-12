@@ -142,6 +142,31 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
 
+  /api/v1/settings/llm/list-models:
+    post:
+      tags:
+        - Setting
+      operationId: listLlmModels
+      summary: List LLM Models
+      description: Lists available models for the given LLM settings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListLlmModelsReq"
+      responses:
+        "200":
+          description: Available LLM models.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LlmModelList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+
 components:
   parameters:
     Limit:
@@ -172,6 +197,8 @@ components:
       description: Invalid request.
     NotFound:
       description: Resource not found.
+    BadGateway:
+      description: Upstream service request failed.
 
   schemas:
     CreatePlatformReq:
@@ -278,3 +305,37 @@ components:
           type: integer
           minimum: 1
           maximum: 600
+
+    ListLlmModelsReq:
+      type: object
+      required:
+        - provider
+        - baseUrl
+      properties:
+        provider:
+          $ref: "#/components/schemas/LlmProvider"
+        baseUrl:
+          type: string
+          minLength: 1
+          maxLength: 512
+        apiKey:
+          type: string
+          maxLength: 512
+        useStoredApiKey:
+          type: boolean
+
+    LlmModel:
+      type: object
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+
+    LlmModelList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LlmModel"

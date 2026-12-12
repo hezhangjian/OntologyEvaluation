@@ -46,7 +46,7 @@ function isLlmProvider(value: unknown): value is LlmProvider {
   return typeof value === 'string' && VALID_PROVIDERS.has(value);
 }
 
-function isValidHttpUrl(value: string): boolean {
+export function isValidHttpUrl(value: string): boolean {
   try {
     const parsed = new URL(value);
     return parsed.protocol === 'http:' || parsed.protocol === 'https:';
@@ -75,110 +75,6 @@ export function toPublicLlmSettings(stored: StoredLlmSettings): LlmSettings {
     apiKeyMasked: maskApiKey(stored.apiKey),
     temperature: stored.temperature,
     timeoutSeconds: stored.timeoutSeconds,
-  };
-}
-
-export type ValidationResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; message: string };
-
-export function validateUpdateLlmSettingsReq(
-  body: unknown,
-): ValidationResult<UpdateLlmSettingsReq> {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return { ok: false, message: 'Request body must be a JSON object.' };
-  }
-
-  const input = body as Record<string, unknown>;
-
-  if (!isLlmProvider(input.provider)) {
-    return { ok: false, message: 'Invalid LLM provider.' };
-  }
-
-  if (typeof input.baseUrl !== 'string') {
-    return { ok: false, message: 'baseUrl must be a string.' };
-  }
-  const baseUrl = input.baseUrl.trim();
-  if (baseUrl.length < 1 || baseUrl.length > 512) {
-    return {
-      ok: false,
-      message: 'baseUrl must be between 1 and 512 characters.',
-    };
-  }
-  if (!isValidHttpUrl(baseUrl)) {
-    return { ok: false, message: 'baseUrl must be a valid HTTP or HTTPS URL.' };
-  }
-
-  if (typeof input.model !== 'string') {
-    return { ok: false, message: 'model must be a string.' };
-  }
-  const model = input.model.trim();
-  if (model.length < 1 || model.length > 128) {
-    return { ok: false, message: 'model must be between 1 and 128 characters.' };
-  }
-
-  let apiKey: string | undefined;
-  if (input.apiKey !== undefined) {
-    if (typeof input.apiKey !== 'string' || input.apiKey.length > 512) {
-      return {
-        ok: false,
-        message: 'apiKey must be a string up to 512 characters.',
-      };
-    }
-    apiKey = input.apiKey.trim();
-  }
-
-  let clearApiKey: boolean | undefined;
-  if (input.clearApiKey !== undefined) {
-    if (typeof input.clearApiKey !== 'boolean') {
-      return { ok: false, message: 'clearApiKey must be a boolean.' };
-    }
-    clearApiKey = input.clearApiKey;
-  }
-
-  let temperature: number | undefined;
-  if (input.temperature !== undefined) {
-    if (
-      typeof input.temperature !== 'number' ||
-      !Number.isFinite(input.temperature) ||
-      input.temperature < 0 ||
-      input.temperature > 2
-    ) {
-      return {
-        ok: false,
-        message: 'temperature must be a number between 0 and 2.',
-      };
-    }
-    temperature = input.temperature;
-  }
-
-  let timeoutSeconds: number | undefined;
-  if (input.timeoutSeconds !== undefined) {
-    if (
-      typeof input.timeoutSeconds !== 'number' ||
-      !Number.isInteger(input.timeoutSeconds) ||
-      input.timeoutSeconds < 1 ||
-      input.timeoutSeconds > 600
-    ) {
-      return {
-        ok: false,
-        message: 'timeoutSeconds must be an integer between 1 and 600.',
-      };
-    }
-    timeoutSeconds = input.timeoutSeconds;
-  }
-
-  return {
-    ok: true,
-    value: {
-      provider: input.provider,
-      baseUrl,
-      model,
-      apiKey,
-      clearApiKey,
-      temperature,
-      timeoutSeconds,
-    },
   };
 }
 
@@ -240,18 +136,19 @@ export function saveLlmSettings(
   req: UpdateLlmSettingsReq,
 ): LlmSettings {
   const current = readStoredLlmSettings(db);
+  const trimmedApiKey = req.apiKey?.trim();
 
   let nextApiKey = current.apiKey;
   if (req.clearApiKey) {
     nextApiKey = '';
-  } else if (req.apiKey !== undefined && req.apiKey.length > 0) {
-    nextApiKey = req.apiKey;
+  } else if (trimmedApiKey !== undefined && trimmedApiKey.length > 0) {
+    nextApiKey = trimmedApiKey;
   }
 
   const next: StoredLlmSettings = {
     provider: req.provider,
-    baseUrl: req.baseUrl,
-    model: req.model,
+    baseUrl: req.baseUrl.trim(),
+    model: req.model.trim(),
     apiKey: nextApiKey,
     temperature: req.temperature ?? current.temperature,
     timeoutSeconds: req.timeoutSeconds ?? current.timeoutSeconds,

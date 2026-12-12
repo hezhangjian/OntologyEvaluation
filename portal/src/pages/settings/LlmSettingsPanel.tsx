@@ -1,11 +1,20 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   ApiError,
   getLlmSettings,
+  listLlmModels,
   updateLlmSettings,
 } from "@ontology-evaluation/api/client";
 import {
   LlmProvider,
+  type LlmModel,
   type LlmSettings,
 } from "@ontology-evaluation/api/types";
 import {
@@ -14,9 +23,11 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  RefreshCw,
   RotateCcw,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Combobox, type ComboboxOption } from "@/components/combobox/Combobox";
 import "./LlmSettingsPanel.css";
 
 interface LlmFormState {
@@ -79,6 +90,44 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
+function isLocalhostUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return (
+      parsed.hostname === "localhost" ||
+      parsed.hostname === "127.0.0.1" ||
+      parsed.hostname === "::1"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isSameHttpOrigin(urlA: string, urlB: string): boolean {
+  try {
+    const parsedA = new URL(urlA);
+    const parsedB = new URL(urlB);
+    return (
+      (parsedA.protocol === "http:" || parsedA.protocol === "https:") &&
+      parsedA.origin === parsedB.origin
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
+
+type ModelsStatus =
+  | { type: "idle" }
+  | { count: number; type: "loaded" }
+  | { type: "empty" }
+  | { apiMessage?: string; type: "error" };
+
+const AUTO_FETCH_DEBOUNCE_MS = 600;
+
 function isFormDirty(form: LlmFormState, initial: LlmFormState): boolean {
   return (
     form.provider !== initial.provider ||
@@ -112,6 +161,12 @@ export function LlmSettingsPanel() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [showApiKey, setShowApiKey] = useState(false);
+  const [availableModels, setAvailableModels] = useState<LlmModel[]>([]);
+  const [modelsLoading, setModelsLoading] = useState(false);
+  const [modelsStatus, setModelsStatus] = useState<ModelsStatus>({
+    type: "idle",
+  });
+  const fetchControllerRef = useRef<AbortController | null>(null);
   const [feedback, setFeedback] = useState<{
     message: string;
     type: "error" | "success";
@@ -138,6 +193,135 @@ export function LlmSettingsPanel() {
   useEffect(() => {
     void loadSettings();
   }, [loadSettings]);
+
+  const fetchAvailableModels = useCallback(
+    async (params: {
+      apiKey: string;
+      baseUrl: string;
+      provider: LlmProvider;
+      useStoredApiKey: boolean;
+    }) => {
+      fetchControllerRef.current?.abort();
+      const controller = new AbortController();
+      fetchControllerRef.current = controller;
+
+      setModelsLoading(true);
+      setModelsStatus({ type: "idle" });
+
+      try {
+        const result = await listLlmModels(
+          {
+            provider: params.provider,
+            baseUrl: params.baseUrl,
+            apiKey: params.apiKey || undefined,
+            useStoredApiKey: params.useStoredApiKey,
+          },
+          { signal: controller.signal },
+        );
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        const items = result.items ?? [];
+        setAvailableModels(items);
+        setModelsStatus(
+          items.length > 0
+            ? { type: "loaded", count: items.length }
+            : { type: "empty" },
+        );
+      } catch (error) {
+        if (controller.signal.aborted || isAbortError(error)) {
+          return;
+        }
+        const apiMessage = extractApiErrorMessage(error, "");
+        setAvailableModels([]);
+        setModelsStatus({
+          type: "error",
+          apiMessage: apiMessage || undefined,
+        });
+      } finally {
+        if (!controller.signal.aborted) {
+          setModelsLoading(false);
+        }
+      }
+    },
+    [],
+  );
+
+  const formProvider = form?.provider;
+  const formBaseUrl = form?.baseUrl ?? "";
+  const formApiKey = form?.apiKey ?? "";
+  const formClearApiKey = form?.clearApiKey ?? false;
+  const hasSavedApiKey = Boolean(savedSettings?.apiKeyConfigured);
+  const savedBaseUrl = savedSettings?.baseUrl ?? "";
+
+  useEffect(() => {
+    if (!formProvider) {
+      return;
+    }
+
+    const trimmedBaseUrl = formBaseUrl.trim();
+    const trimmedApiKey = formApiKey.trim();
+    const canReuseSavedKey =
+      hasSavedApiKey &&
+      !formClearApiKey &&
+      isSameHttpOrigin(trimmedBaseUrl, savedBaseUrl);
+    const hasCredential = trimmedApiKey.length > 0 || canReuseSavedKey;
+    const allowKeylessAutoFetch =
+      formProvider === LlmProvider["openai-compatible"] &&
+      isLocalhostUrl(trimmedBaseUrl);
+
+    if (
+      !trimmedBaseUrl ||
+      !isValidHttpUrl(trimmedBaseUrl) ||
+      (!hasCredential && !allowKeylessAutoFetch)
+    ) {
+      fetchControllerRef.current?.abort();
+      setModelsLoading(false);
+      setAvailableModels([]);
+      setModelsStatus({ type: "idle" });
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      void fetchAvailableModels({
+        provider: formProvider,
+        baseUrl: trimmedBaseUrl,
+        apiKey: formClearApiKey ? "" : trimmedApiKey,
+        useStoredApiKey: canReuseSavedKey,
+      });
+    }, AUTO_FETCH_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    fetchAvailableModels,
+    formApiKey,
+    formBaseUrl,
+    formClearApiKey,
+    formProvider,
+    hasSavedApiKey,
+    savedBaseUrl,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      fetchControllerRef.current?.abort();
+    };
+  }, []);
+
+  const modelOptions = useMemo<ComboboxOption[]>(
+    () =>
+      availableModels
+        .filter((item): item is LlmModel & { id: string } => Boolean(item.id))
+        .map((item) => ({
+          value: item.id,
+          description: item.displayName,
+        })),
+    [availableModels],
+  );
 
   if (loading) {
     return (
@@ -290,38 +474,21 @@ export function LlmSettingsPanel() {
           </div>
 
           <div className="llm-field">
-            <label className="llm-label" htmlFor="llm-model">
-              {t("settings.llm.modelLabel")}
+            <label className="llm-label" htmlFor="llm-base-url">
+              {t("settings.llm.baseUrlLabel")}
             </label>
             <input
               autoComplete="off"
               className="llm-input"
-              id="llm-model"
-              maxLength={128}
-              onChange={(event) => updateField("model", event.target.value)}
-              placeholder={placeholders.model}
+              id="llm-base-url"
+              maxLength={512}
+              onChange={(event) => updateField("baseUrl", event.target.value)}
+              placeholder={placeholders.baseUrl}
               required
-              type="text"
-              value={form.model}
+              type="url"
+              value={form.baseUrl}
             />
           </div>
-        </div>
-
-        <div className="llm-field">
-          <label className="llm-label" htmlFor="llm-base-url">
-            {t("settings.llm.baseUrlLabel")}
-          </label>
-          <input
-            autoComplete="off"
-            className="llm-input"
-            id="llm-base-url"
-            maxLength={512}
-            onChange={(event) => updateField("baseUrl", event.target.value)}
-            placeholder={placeholders.baseUrl}
-            required
-            type="url"
-            value={form.baseUrl}
-          />
         </div>
 
         <div className="llm-field">
@@ -409,6 +576,72 @@ export function LlmSettingsPanel() {
           {form.clearApiKey && (
             <p className="llm-field-hint">
               {t("settings.llm.apiKeyClearedHint")}
+            </p>
+          )}
+        </div>
+
+        <div className="llm-field">
+          <div className="llm-label-row">
+            <label className="llm-label" htmlFor="llm-model">
+              {t("settings.llm.modelLabel")}
+            </label>
+            <button
+              className="llm-fetch-models-btn"
+              disabled={
+                modelsLoading || !isValidHttpUrl(form.baseUrl.trim())
+              }
+              onClick={() => {
+                const trimmedBaseUrl = form.baseUrl.trim();
+                if (!isValidHttpUrl(trimmedBaseUrl)) {
+                  return;
+                }
+                const canReuseSavedKey =
+                  Boolean(savedSettings.apiKeyConfigured) &&
+                  !form.clearApiKey &&
+                  isSameHttpOrigin(trimmedBaseUrl, savedSettings.baseUrl ?? "");
+                void fetchAvailableModels({
+                  provider: form.provider,
+                  baseUrl: trimmedBaseUrl,
+                  apiKey: form.clearApiKey ? "" : form.apiKey.trim(),
+                  useStoredApiKey: canReuseSavedKey,
+                });
+              }}
+              type="button"
+            >
+              <RefreshCw
+                aria-hidden="true"
+                className={modelsLoading ? "llm-spin" : undefined}
+                size={12}
+              />
+              <span>
+                {modelsLoading
+                  ? t("settings.llm.fetchingModels")
+                  : t("settings.llm.fetchModels")}
+              </span>
+            </button>
+          </div>
+          <Combobox
+            id="llm-model"
+            maxLength={128}
+            noMatchLabel={t("settings.llm.modelsNoMatch")}
+            onChange={(value) => updateField("model", value)}
+            options={modelOptions}
+            placeholder={placeholders.model}
+            required
+            toggleLabel={t("settings.llm.toggleModelsDropdown")}
+            value={form.model}
+          />
+          {modelsStatus.type === "loaded" && (
+            <p className="llm-field-hint">
+              {t("settings.llm.modelsLoaded", { count: modelsStatus.count })}
+            </p>
+          )}
+          {modelsStatus.type === "empty" && (
+            <p className="llm-field-hint">{t("settings.llm.modelsEmpty")}</p>
+          )}
+          {modelsStatus.type === "error" && (
+            <p className="llm-field-hint is-error" role="status">
+              {modelsStatus.apiMessage ?? t("settings.llm.modelsFetchError")}
             </p>
           )}
         </div>
