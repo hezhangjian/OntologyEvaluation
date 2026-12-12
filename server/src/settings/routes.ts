@@ -1,9 +1,16 @@
 import {
   LlmProvider,
   type ListLlmModelsReq,
+  type UpdateJudgeSettingsReq,
   type UpdateLlmSettingsReq,
 } from '@ontology-evaluation/api/types';
 import type { FastifyInstance } from 'fastify';
+import {
+  readJudgeSettings,
+  saveJudgeSettings,
+  testJudgeSettings,
+  validateUpdateJudgeSettingsReq,
+} from './judge-store.js';
 import {
   fetchLlmModels,
   isSameHttpOrigin,
@@ -44,6 +51,14 @@ const listLlmModelsBodySchema = {
   },
 } as const;
 
+const updateJudgeSettingsBodySchema = {
+  type: 'object',
+  required: ['enabled'],
+  properties: {
+    enabled: { type: 'boolean' },
+  },
+} as const;
+
 export async function registerSettingsRoutes(
   app: FastifyInstance,
 ): Promise<void> {
@@ -81,8 +96,6 @@ export async function registerSettingsRoutes(
         resolvedApiKey = trimmedApiKey;
       } else if (request.body.useStoredApiKey !== false) {
         const stored = readStoredLlmSettings(app.db);
-        // Only reuse the stored API key when the target origin matches the saved Base URL
-        // so stored credentials are never sent to an arbitrary third-party host.
         if (stored.apiKey && isSameHttpOrigin(baseUrl, stored.baseUrl)) {
           resolvedApiKey = stored.apiKey;
         }
@@ -105,4 +118,26 @@ export async function registerSettingsRoutes(
       }
     },
   );
+
+  app.get('/api/v1/settings/judge', async () => readJudgeSettings(app.db));
+
+  app.put<{ Body: UpdateJudgeSettingsReq }>(
+    '/api/v1/settings/judge',
+    { schema: { body: updateJudgeSettingsBodySchema } },
+    async (request, reply) => {
+      const validation = validateUpdateJudgeSettingsReq(app.db, request.body);
+      if (!validation.ok) {
+        return reply.code(400).send({ message: validation.message });
+      }
+      return saveJudgeSettings(app.db, validation.value);
+    },
+  );
+
+  app.post('/api/v1/settings/judge/tests', async (_request, reply) => {
+    const result = await testJudgeSettings(app.db);
+    if (!result.ok) {
+      return reply.code(400).send({ message: result.message });
+    }
+    return result.value;
+  });
 }

@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Cpu, type LucideIcon } from "lucide-react";
+import { Cpu, Scale, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { JudgeSettingsPanel } from "./JudgeSettingsPanel";
 import { LlmSettingsPanel } from "./LlmSettingsPanel";
 import "./SettingsPage.css";
 
-type SettingsCategoryKey = "llm";
+type SettingsCategoryKey = "llm" | "judge";
 
 interface SettingsCategory {
   icon: LucideIcon;
@@ -15,6 +16,10 @@ const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   {
     icon: Cpu,
     key: "llm",
+  },
+  {
+    icon: Scale,
+    key: "judge",
   },
 ];
 
@@ -53,6 +58,11 @@ export function SettingsPage() {
 
         <div className="settings-content">
           {activeCategory === "llm" && <LlmSettingsPanel />}
+          {activeCategory === "judge" && (
+            <JudgeSettingsPanel
+              onConfigureLlm={() => setActiveCategory("llm")}
+            />
+          )}
         </div>
       </div>
     </div>
