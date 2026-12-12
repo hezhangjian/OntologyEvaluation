@@ -35,6 +35,59 @@ export interface PlatformPage {
   offset?: number;
 }
 
+export type LlmProvider = typeof LlmProvider[keyof typeof LlmProvider];
+
+
+export const LlmProvider = {
+  'openai-compatible': 'openai-compatible',
+  openai: 'openai',
+  anthropic: 'anthropic',
+  gemini: 'gemini',
+} as const;
+
+export interface LlmSettings {
+  provider?: LlmProvider;
+  baseUrl?: string;
+  model?: string;
+  apiKeyConfigured?: boolean;
+  apiKeyMasked?: string;
+  temperature?: number;
+  maxTokens?: number;
+  timeoutSeconds?: number;
+}
+
+export interface UpdateLlmSettingsReq {
+  provider: LlmProvider;
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  baseUrl: string;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  model: string;
+  /** @maxLength 512 */
+  apiKey?: string;
+  clearApiKey?: boolean;
+  /**
+     * @minimum 0
+     * @maximum 2
+     */
+  temperature?: number;
+  /**
+     * @minimum 1
+     * @maximum 1000000
+     */
+  maxTokens?: number;
+  /**
+     * @minimum 1
+     * @maximum 600
+     */
+  timeoutSeconds?: number;
+}
+
 /**
  * Invalid request.
  */

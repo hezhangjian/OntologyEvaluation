@@ -8,6 +8,8 @@ servers:
 tags:
   - name: Platform
     description: Ontology platforms.
+  - name: Setting
+    description: System settings.
 
 paths:
   /api/v1/platforms:
@@ -104,6 +106,42 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/settings/llm:
+    get:
+      tags:
+        - Setting
+      operationId: getLlmSettings
+      summary: Get LLM Settings
+      description: Gets the LLM settings.
+      responses:
+        "200":
+          description: LLM settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LlmSettings"
+    put:
+      tags:
+        - Setting
+      operationId: updateLlmSettings
+      summary: Update LLM Settings
+      description: Updates the LLM settings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLlmSettingsReq"
+      responses:
+        "200":
+          description: Updated LLM settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LlmSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
 components:
   parameters:
     Limit:
@@ -183,3 +221,66 @@ components:
           type: integer
         offset:
           type: integer
+
+    LlmProvider:
+      type: string
+      enum:
+        - openai-compatible
+        - openai
+        - anthropic
+        - gemini
+
+    LlmSettings:
+      type: object
+      properties:
+        provider:
+          $ref: "#/components/schemas/LlmProvider"
+        baseUrl:
+          type: string
+        model:
+          type: string
+        apiKeyConfigured:
+          type: boolean
+        apiKeyMasked:
+          type: string
+        temperature:
+          type: number
+        maxTokens:
+          type: integer
+        timeoutSeconds:
+          type: integer
+
+    UpdateLlmSettingsReq:
+      type: object
+      required:
+        - provider
+        - baseUrl
+        - model
+      properties:
+        provider:
+          $ref: "#/components/schemas/LlmProvider"
+        baseUrl:
+          type: string
+          minLength: 1
+          maxLength: 512
+        model:
+          type: string
+          minLength: 1
+          maxLength: 128
+        apiKey:
+          type: string
+          maxLength: 512
+        clearApiKey:
+          type: boolean
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 2
+        maxTokens:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+          maximum: 600

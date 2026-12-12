@@ -1,5 +1,6 @@
 import Fastify from 'fastify';
 import { openDatabase } from './db/index.js';
+import { registerSettingsRoutes } from './settings/routes.js';
 
 const db = openDatabase();
 
@@ -24,6 +25,7 @@ app.addHook('onClose', async () => {
 
 const start = async () => {
   try {
+    await app.register(registerSettingsRoutes);
     await app.listen({port: 15052, host: '0.0.0.0'});
   } catch (err) {
     app.log.error(err);

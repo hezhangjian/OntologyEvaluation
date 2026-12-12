@@ -5,8 +5,10 @@
 import type {
   CreatePlatformReq,
   ListPlatformsParams,
+  LlmSettings,
   Platform,
   PlatformPage,
+  UpdateLlmSettingsReq,
   UpdatePlatformReq
 } from './schema.gen';
 
@@ -161,5 +163,53 @@ export const deletePlatform = async (platformId: string, options?: Parameters<ty
     method: 'DELETE'
 
 
+  }
+);}
+
+
+
+export const getGetLlmSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/settings/llm`
+}
+
+/**
+ * Gets the LLM settings.
+ * @summary Get LLM Settings
+ */
+export const getLlmSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<LlmSettings> => {
+
+  return apiFetch<LlmSettings>(getGetLlmSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getUpdateLlmSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/settings/llm`
+}
+
+/**
+ * Updates the LLM settings.
+ * @summary Update LLM Settings
+ */
+export const updateLlmSettings = async (updateLlmSettingsReq: UpdateLlmSettingsReq, options?: Parameters<typeof apiFetch>[1]): Promise<LlmSettings> => {
+
+  return apiFetch<LlmSettings>(getUpdateLlmSettingsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', updateLlmSettingsReq, options?.headers)
   }
 );}
