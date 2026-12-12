@@ -3,20 +3,40 @@
  * Do not make direct changes to the file.
  */
 import type {
+  CreateDatasetQuestionReq,
   CreateDatasetReq,
+  CreateEvaluationReq,
   CreatePlatformReq,
+  CreateReportReq,
   Dataset,
+  DatasetFile,
   DatasetPage,
+  DatasetQuestion,
+  Evaluation,
+  EvaluationPackage,
+  EvaluationPage,
+  ImportDatasetQuestionsBody,
+  JudgeSettings,
+  JudgeTestResult,
   ListDatasetsParams,
+  ListEvaluationsParams,
   ListLlmModelsReq,
   ListPlatformsParams,
+  ListReportsParams,
   LlmModelList,
   LlmSettings,
   Platform,
+  PlatformConnectionResult,
   PlatformPage,
+  Report,
+  ReportPage,
+  SubmitEvaluationAnswersReq,
   UpdateDatasetReq,
+  UpdateJudgeSettingsReq,
   UpdateLlmSettingsReq,
-  UpdatePlatformReq
+  UpdatePlatformReq,
+  UploadDatasetFileBody,
+  UploadEvaluationResultsBody
 } from './schema.gen';
 
 import { apiFetch } from './fetcher';
@@ -87,7 +107,7 @@ export const getCreateDatasetUrl = () => {
 }
 
 /**
- * Creates a Dataset.
+ * Creates a Dataset for uploading source files and evaluation questions.
  * @summary Create a Dataset
  */
 export const createDataset = async (createDatasetReq: CreateDatasetReq, options?: Parameters<typeof apiFetch>[1]): Promise<Dataset> => {
@@ -110,7 +130,7 @@ export const getGetDatasetUrl = (datasetId: string,) => {
 }
 
 /**
- * Gets a Dataset.
+ * Gets a Dataset with its uploaded source files and evaluation questions.
  * @summary Get a Dataset
  */
 export const getDataset = async (datasetId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Dataset> => {
@@ -135,7 +155,7 @@ export const getUpdateDatasetUrl = (datasetId: string,) => {
 }
 
 /**
- * Updates a Dataset.
+ * Updates Dataset metadata.
  * @summary Update a Dataset
  */
 export const updateDataset = async (datasetId: string,
@@ -159,12 +179,176 @@ export const getDeleteDatasetUrl = (datasetId: string,) => {
 }
 
 /**
- * Deletes a Dataset.
+ * Deletes a Dataset and its associated files and questions.
  * @summary Delete a Dataset
  */
 export const deleteDataset = async (datasetId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
 
   return apiFetch<void>(getDeleteDatasetUrl(datasetId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getUploadDatasetFileUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/files`
+}
+
+/**
+ * Uploads a source data file into a Dataset.
+ * @summary Upload a Dataset File
+ */
+export const uploadDatasetFile = async (datasetId: string,
+    uploadDatasetFileBody: UploadDatasetFileBody, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetFile> => {
+    const formData = new FormData();
+formData.append(`file`, uploadDatasetFileBody.file);
+
+  return apiFetch<DatasetFile>(getUploadDatasetFileUrl(datasetId),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+export const getDownloadDatasetFileUrl = (datasetId: string,
+    fileId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/files/${fileId}`
+}
+
+/**
+ * Downloads the raw content of an uploaded Dataset source file.
+ * @summary Download a Dataset File
+ */
+export const downloadDatasetFile = async (datasetId: string,
+    fileId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getDownloadDatasetFileUrl(datasetId,fileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getDeleteDatasetFileUrl = (datasetId: string,
+    fileId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/files/${fileId}`
+}
+
+/**
+ * Deletes a source file from a Dataset.
+ * @summary Delete a Dataset File
+ */
+export const deleteDatasetFile = async (datasetId: string,
+    fileId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteDatasetFileUrl(datasetId,fileId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getImportDatasetQuestionsUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/question-imports`
+}
+
+/**
+ * Imports evaluation questions and expected answers from a CSV or JSON file.
+ * @summary Import Dataset Questions
+ */
+export const importDatasetQuestions = async (datasetId: string,
+    importDatasetQuestionsBody: ImportDatasetQuestionsBody, options?: Parameters<typeof apiFetch>[1]): Promise<Dataset> => {
+    const formData = new FormData();
+formData.append(`file`, importDatasetQuestionsBody.file);
+if(importDatasetQuestionsBody.mode !== undefined) {
+ formData.append(`mode`, importDatasetQuestionsBody.mode);
+ }
+
+  return apiFetch<Dataset>(getImportDatasetQuestionsUrl(datasetId),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+export const getCreateDatasetQuestionUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/questions`
+}
+
+/**
+ * Creates a single evaluation question in a Dataset.
+ * @summary Create a Dataset Question
+ */
+export const createDatasetQuestion = async (datasetId: string,
+    createDatasetQuestionReq: CreateDatasetQuestionReq, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetQuestion> => {
+
+  return apiFetch<DatasetQuestion>(getCreateDatasetQuestionUrl(datasetId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createDatasetQuestionReq, options?.headers)
+  }
+);}
+
+
+
+export const getDeleteDatasetQuestionUrl = (datasetId: string,
+    questionId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/questions/${questionId}`
+}
+
+/**
+ * Deletes an evaluation question from a Dataset.
+ * @summary Delete a Dataset Question
+ */
+export const deleteDatasetQuestion = async (datasetId: string,
+    questionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteDatasetQuestionUrl(datasetId,questionId),
   {
     ...options,
     method: 'DELETE'
@@ -191,7 +375,7 @@ export const getListPlatformsUrl = (params?: ListPlatformsParams,) => {
 }
 
 /**
- * Lists Platforms with pagination.
+ * Lists registered ontology Platforms with pagination.
  * @summary List Platforms
  */
 export const listPlatforms = async (params?: ListPlatformsParams, options?: Parameters<typeof apiFetch>[1]): Promise<PlatformPage> => {
@@ -216,7 +400,7 @@ export const getCreatePlatformUrl = () => {
 }
 
 /**
- * Creates a Platform.
+ * Creates an evaluated ontology Platform with a selected integration mode.
  * @summary Create a Platform
  */
 export const createPlatform = async (createPlatformReq: CreatePlatformReq, options?: Parameters<typeof apiFetch>[1]): Promise<Platform> => {
@@ -239,7 +423,7 @@ export const getGetPlatformUrl = (platformId: string,) => {
 }
 
 /**
- * Gets a Platform.
+ * Gets a Platform by identifier.
  * @summary Get a Platform
  */
 export const getPlatform = async (platformId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Platform> => {
@@ -264,7 +448,7 @@ export const getUpdatePlatformUrl = (platformId: string,) => {
 }
 
 /**
- * Updates a Platform.
+ * Updates a Platform configuration.
  * @summary Update a Platform
  */
 export const updatePlatform = async (platformId: string,
@@ -288,12 +472,357 @@ export const getDeletePlatformUrl = (platformId: string,) => {
 }
 
 /**
- * Deletes a Platform.
+ * Deletes a Platform registration.
  * @summary Delete a Platform
  */
 export const deletePlatform = async (platformId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
 
   return apiFetch<void>(getDeletePlatformUrl(platformId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getTestPlatformConnectionUrl = (platformId: string,) => {
+
+
+
+
+  return `/api/v1/platforms/${platformId}/connections`
+}
+
+/**
+ * Tests connectivity and readiness of an HTTP-integrated Platform.
+ * @summary Test a Platform Connection
+ */
+export const testPlatformConnection = async (platformId: string, options?: Parameters<typeof apiFetch>[1]): Promise<PlatformConnectionResult> => {
+
+  return apiFetch<PlatformConnectionResult>(getTestPlatformConnectionUrl(platformId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export const getListEvaluationsUrl = (params?: ListEvaluationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/evaluations?${stringifiedParams}` : `/api/v1/evaluations`
+}
+
+/**
+ * Lists Evaluations with pagination.
+ * @summary List Evaluations
+ */
+export const listEvaluations = async (params?: ListEvaluationsParams, options?: Parameters<typeof apiFetch>[1]): Promise<EvaluationPage> => {
+
+  return apiFetch<EvaluationPage>(getListEvaluationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getCreateEvaluationUrl = () => {
+
+
+
+
+  return `/api/v1/evaluations`
+}
+
+/**
+ * Creates an Evaluation binding a Dataset and a Platform, optionally starting execution immediately.
+ * @summary Create an Evaluation
+ */
+export const createEvaluation = async (createEvaluationReq: CreateEvaluationReq, options?: Parameters<typeof apiFetch>[1]): Promise<Evaluation> => {
+
+  return apiFetch<Evaluation>(getCreateEvaluationUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createEvaluationReq, options?.headers)
+  }
+);}
+
+
+
+export const getGetEvaluationUrl = (evaluationId: string,) => {
+
+
+
+
+  return `/api/v1/evaluations/${evaluationId}`
+}
+
+/**
+ * Gets an Evaluation status and summary.
+ * @summary Get an Evaluation
+ */
+export const getEvaluation = async (evaluationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Evaluation> => {
+
+  return apiFetch<Evaluation>(getGetEvaluationUrl(evaluationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getDeleteEvaluationUrl = (evaluationId: string,) => {
+
+
+
+
+  return `/api/v1/evaluations/${evaluationId}`
+}
+
+/**
+ * Deletes an Evaluation.
+ * @summary Delete an Evaluation
+ */
+export const deleteEvaluation = async (evaluationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteEvaluationUrl(evaluationId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getRunEvaluationUrl = (evaluationId: string,) => {
+
+
+
+
+  return `/api/v1/evaluations/${evaluationId}/runs`
+}
+
+/**
+ * Triggers online execution against the bound HTTP Platform and updates the before/after Report.
+ * @summary Run an Evaluation
+ */
+export const runEvaluation = async (evaluationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Evaluation> => {
+
+  return apiFetch<Evaluation>(getRunEvaluationUrl(evaluationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export const getGetEvaluationPackageUrl = (evaluationId: string,) => {
+
+
+
+
+  return `/api/v1/evaluations/${evaluationId}/packages`
+}
+
+/**
+ * Gets source files and questions without expected answers so an external platform or script can execute locally.
+ * @summary Get an Evaluation Input Package
+ */
+export const getEvaluationPackage = async (evaluationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<EvaluationPackage> => {
+
+  return apiFetch<EvaluationPackage>(getGetEvaluationPackageUrl(evaluationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getSubmitEvaluationAnswersUrl = (evaluationId: string,) => {
+
+
+
+
+  return `/api/v1/evaluations/${evaluationId}/submissions`
+}
+
+/**
+ * Submits before-modeling and after-modeling answers via REST API or async webhook callback to generate the Report.
+ * @summary Submit Evaluation Answers
+ */
+export const submitEvaluationAnswers = async (evaluationId: string,
+    submitEvaluationAnswersReq: SubmitEvaluationAnswersReq, options?: Parameters<typeof apiFetch>[1]): Promise<Evaluation> => {
+
+  return apiFetch<Evaluation>(getSubmitEvaluationAnswersUrl(evaluationId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', submitEvaluationAnswersReq, options?.headers)
+  }
+);}
+
+
+
+export const getUploadEvaluationResultsUrl = (evaluationId: string,) => {
+
+
+
+
+  return `/api/v1/evaluations/${evaluationId}/uploads`
+}
+
+/**
+ * Uploads a combined before/after result file or separate before-modeling and after-modeling files (CSV or JSON).
+ * @summary Upload Evaluation Result Files
+ */
+export const uploadEvaluationResults = async (evaluationId: string,
+    uploadEvaluationResultsBody: UploadEvaluationResultsBody, options?: Parameters<typeof apiFetch>[1]): Promise<Evaluation> => {
+    const formData = new FormData();
+if(uploadEvaluationResultsBody.combinedFile !== undefined) {
+ formData.append(`combinedFile`, uploadEvaluationResultsBody.combinedFile);
+ }
+if(uploadEvaluationResultsBody.beforeFile !== undefined) {
+ formData.append(`beforeFile`, uploadEvaluationResultsBody.beforeFile);
+ }
+if(uploadEvaluationResultsBody.afterFile !== undefined) {
+ formData.append(`afterFile`, uploadEvaluationResultsBody.afterFile);
+ }
+
+  return apiFetch<Evaluation>(getUploadEvaluationResultsUrl(evaluationId),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+export const getListReportsUrl = (params?: ListReportsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports?${stringifiedParams}` : `/api/v1/reports`
+}
+
+/**
+ * Lists before-modeling vs after-modeling comparison Reports with pagination.
+ * @summary List Reports
+ */
+export const listReports = async (params?: ListReportsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ReportPage> => {
+
+  return apiFetch<ReportPage>(getListReportsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getCreateReportUrl = () => {
+
+
+
+
+  return `/api/v1/reports`
+}
+
+/**
+ * Creates or updates a before-modeling vs after-modeling comparison Report directly.
+ * @summary Create a Report
+ */
+export const createReport = async (createReportReq: CreateReportReq, options?: Parameters<typeof apiFetch>[1]): Promise<Report> => {
+
+  return apiFetch<Report>(getCreateReportUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createReportReq, options?.headers)
+  }
+);}
+
+
+
+export const getGetReportUrl = (reportId: string,) => {
+
+
+
+
+  return `/api/v1/reports/${reportId}`
+}
+
+/**
+ * Gets a full before-modeling vs after-modeling comparison Report.
+ * @summary Get a Report
+ */
+export const getReport = async (reportId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Report> => {
+
+  return apiFetch<Report>(getGetReportUrl(reportId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getDeleteReportUrl = (reportId: string,) => {
+
+
+
+
+  return `/api/v1/reports/${reportId}`
+}
+
+/**
+ * Deletes a Report.
+ * @summary Delete a Report
+ */
+export const deleteReport = async (reportId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteReportUrl(reportId),
   {
     ...options,
     method: 'DELETE'
@@ -370,5 +899,103 @@ export const listLlmModels = async (listLlmModelsReq: ListLlmModelsReq, options?
   {
     ...options,
     ...jsonRequestOptions('POST', listLlmModelsReq, options?.headers)
+  }
+);}
+
+
+
+export const getGetJudgeSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/settings/judge`
+}
+
+/**
+ * Gets the LLM-as-Judge grading settings.
+ * @summary Get Judge Settings
+ */
+export const getJudgeSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<JudgeSettings> => {
+
+  return apiFetch<JudgeSettings>(getGetJudgeSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getUpdateJudgeSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/settings/judge`
+}
+
+/**
+ * Updates the LLM-as-Judge grading settings.
+ * @summary Update Judge Settings
+ */
+export const updateJudgeSettings = async (updateJudgeSettingsReq: UpdateJudgeSettingsReq, options?: Parameters<typeof apiFetch>[1]): Promise<JudgeSettings> => {
+
+  return apiFetch<JudgeSettings>(getUpdateJudgeSettingsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', updateJudgeSettingsReq, options?.headers)
+  }
+);}
+
+
+
+export const getTestJudgeSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/settings/judge/tests`
+}
+
+/**
+ * Tests LLM-as-Judge connectivity and sample semantic grading using the configured LLM settings.
+ * @summary Test Judge Settings
+ */
+export const testJudgeSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<JudgeTestResult> => {
+
+  return apiFetch<JudgeTestResult>(getTestJudgeSettingsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export const getRegradeReportUrl = (reportId: string,) => {
+
+
+
+
+  return `/api/v1/reports/${reportId}/regrades`
+}
+
+/**
+ * Regrades an existing Report using the active LLM-as-Judge or text matching configuration.
+ * @summary Regrade a Report
+ */
+export const regradeReport = async (reportId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Report> => {
+
+  return apiFetch<Report>(getRegradeReportUrl(reportId),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}

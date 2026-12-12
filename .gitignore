@@ -11,3 +11,16 @@
 # Node
 **/node_modules
 **/dist
+*.tsbuildinfo
+
+# Python
+**/__pycache__/
+*.py[cod]
+
+# Local runtime data
+/data/
+/docs/
+/runs/
+/.venv-*/
+.env
+.env.*

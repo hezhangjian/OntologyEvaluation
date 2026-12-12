@@ -1,29 +1,32 @@
 openapi: 3.0.3
 info:
   title: OntologyEvaluation API
-  version: 0.0.1
-  description: API of the OntologyEvaluation server.
+  version: 0.1.0
+  description: Simple REST API for file-based ontology evaluation and before/after modeling comparison reports.
 servers:
   - url: http://localhost:15052
 tags:
   - name: Dataset
-    description: Evaluation datasets.
+    description: Source files and evaluation questions.
   - name: Platform
-    description: Ontology platforms.
+    description: Evaluated ontology platforms and integration modes.
+  - name: Evaluation
+    description: Evaluation tasks, R&D pull/push APIs, and result uploads.
+  - name: Report
+    description: Before-modeling vs after-modeling comparison reports.
   - name: Setting
     description: System settings.
 
 paths:
   /api/v1/datasets:
     get:
-      tags:
-        - Dataset
+      tags: [Dataset]
       operationId: listDatasets
       summary: List Datasets
       description: Lists Datasets with pagination.
       parameters:
-        - $ref: "#/components/parameters/Limit"
-        - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
       responses:
         "200":
           description: Paginated Datasets.
@@ -31,14 +34,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DatasetPage"
-        "400":
-          $ref: "#/components/responses/BadRequest"
     post:
-      tags:
-        - Dataset
+      tags: [Dataset]
       operationId: createDataset
       summary: Create a Dataset
-      description: Creates a Dataset.
+      description: Creates a Dataset for uploading source files and evaluation questions.
       requestBody:
         required: true
         content:
@@ -57,16 +57,15 @@ paths:
 
   /api/v1/datasets/{datasetId}:
     parameters:
-      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/DatasetIdParam"
     get:
-      tags:
-        - Dataset
+      tags: [Dataset]
       operationId: getDataset
       summary: Get a Dataset
-      description: Gets a Dataset.
+      description: Gets a Dataset with its uploaded source files and evaluation questions.
       responses:
         "200":
-          description: Dataset.
+          description: Dataset details.
           content:
             application/json:
               schema:
@@ -74,11 +73,10 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
     patch:
-      tags:
-        - Dataset
+      tags: [Dataset]
       operationId: updateDataset
       summary: Update a Dataset
-      description: Updates a Dataset.
+      description: Updates Dataset metadata.
       requestBody:
         required: true
         content:
@@ -97,27 +95,161 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
     delete:
-      tags:
-        - Dataset
+      tags: [Dataset]
       operationId: deleteDataset
       summary: Delete a Dataset
-      description: Deletes a Dataset.
+      description: Deletes a Dataset and its associated files and questions.
       responses:
         "204":
-          description: Deleted Dataset.
+          description: Dataset deleted.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/files:
+    parameters:
+      - $ref: "#/components/parameters/DatasetIdParam"
+    post:
+      tags: [Dataset]
+      operationId: uploadDatasetFile
+      summary: Upload a Dataset File
+      description: Uploads a source data file into a Dataset.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Uploaded Dataset file.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetFile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/files/{fileId}:
+    parameters:
+      - $ref: "#/components/parameters/DatasetIdParam"
+      - $ref: "#/components/parameters/FileIdParam"
+    get:
+      tags: [Dataset]
+      operationId: downloadDatasetFile
+      summary: Download a Dataset File
+      description: Downloads the raw content of an uploaded Dataset source file.
+      responses:
+        "200":
+          description: Raw file content.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Dataset]
+      operationId: deleteDatasetFile
+      summary: Delete a Dataset File
+      description: Deletes a source file from a Dataset.
+      responses:
+        "204":
+          description: Dataset file deleted.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/question-imports:
+    parameters:
+      - $ref: "#/components/parameters/DatasetIdParam"
+    post:
+      tags: [Dataset]
+      operationId: importDatasetQuestions
+      summary: Import Dataset Questions
+      description: Imports evaluation questions and expected answers from a CSV or JSON file.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                mode:
+                  type: string
+                  enum: [append, replace]
+      responses:
+        "200":
+          description: Updated Dataset after importing questions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/questions:
+    parameters:
+      - $ref: "#/components/parameters/DatasetIdParam"
+    post:
+      tags: [Dataset]
+      operationId: createDatasetQuestion
+      summary: Create a Dataset Question
+      description: Creates a single evaluation question in a Dataset.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDatasetQuestionReq"
+      responses:
+        "201":
+          description: Created Dataset question.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetQuestion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/questions/{questionId}:
+    parameters:
+      - $ref: "#/components/parameters/DatasetIdParam"
+      - $ref: "#/components/parameters/QuestionIdParam"
+    delete:
+      tags: [Dataset]
+      operationId: deleteDatasetQuestion
+      summary: Delete a Dataset Question
+      description: Deletes an evaluation question from a Dataset.
+      responses:
+        "204":
+          description: Question deleted.
         "404":
           $ref: "#/components/responses/NotFound"
 
   /api/v1/platforms:
     get:
-      tags:
-        - Platform
+      tags: [Platform]
       operationId: listPlatforms
       summary: List Platforms
-      description: Lists Platforms with pagination.
+      description: Lists registered ontology Platforms with pagination.
       parameters:
-        - $ref: "#/components/parameters/Limit"
-        - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
       responses:
         "200":
           description: Paginated Platforms.
@@ -125,14 +257,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PlatformPage"
-        "400":
-          $ref: "#/components/responses/BadRequest"
     post:
-      tags:
-        - Platform
+      tags: [Platform]
       operationId: createPlatform
       summary: Create a Platform
-      description: Creates a Platform.
+      description: Creates an evaluated ontology Platform with a selected integration mode.
       requestBody:
         required: true
         content:
@@ -151,16 +280,15 @@ paths:
 
   /api/v1/platforms/{platformId}:
     parameters:
-      - $ref: "#/components/parameters/PlatformId"
+      - $ref: "#/components/parameters/PlatformIdParam"
     get:
-      tags:
-        - Platform
+      tags: [Platform]
       operationId: getPlatform
       summary: Get a Platform
-      description: Gets a Platform.
+      description: Gets a Platform by identifier.
       responses:
         "200":
-          description: Platform.
+          description: Platform details.
           content:
             application/json:
               schema:
@@ -168,11 +296,10 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
     patch:
-      tags:
-        - Platform
+      tags: [Platform]
       operationId: updatePlatform
       summary: Update a Platform
-      description: Updates a Platform.
+      description: Updates a Platform configuration.
       requestBody:
         required: true
         content:
@@ -191,14 +318,265 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
     delete:
-      tags:
-        - Platform
+      tags: [Platform]
       operationId: deletePlatform
       summary: Delete a Platform
-      description: Deletes a Platform.
+      description: Deletes a Platform registration.
       responses:
         "204":
-          description: Deleted Platform.
+          description: Platform deleted.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/platforms/{platformId}/connections:
+    parameters:
+      - $ref: "#/components/parameters/PlatformIdParam"
+    post:
+      tags: [Platform]
+      operationId: testPlatformConnection
+      summary: Test a Platform Connection
+      description: Tests connectivity and readiness of an HTTP-integrated Platform.
+      responses:
+        "200":
+          description: Connection test result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformConnectionResult"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/evaluations:
+    get:
+      tags: [Evaluation]
+      operationId: listEvaluations
+      summary: List Evaluations
+      description: Lists Evaluations with pagination.
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200":
+          description: Paginated Evaluations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationPage"
+    post:
+      tags: [Evaluation]
+      operationId: createEvaluation
+      summary: Create an Evaluation
+      description: Creates an Evaluation binding a Dataset and a Platform, optionally starting execution immediately.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEvaluationReq"
+      responses:
+        "201":
+          description: Created Evaluation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/evaluations/{evaluationId}:
+    parameters:
+      - $ref: "#/components/parameters/EvaluationIdParam"
+    get:
+      tags: [Evaluation]
+      operationId: getEvaluation
+      summary: Get an Evaluation
+      description: Gets an Evaluation status and summary.
+      responses:
+        "200":
+          description: Evaluation details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Evaluation]
+      operationId: deleteEvaluation
+      summary: Delete an Evaluation
+      description: Deletes an Evaluation.
+      responses:
+        "204":
+          description: Evaluation deleted.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/evaluations/{evaluationId}/runs:
+    parameters:
+      - $ref: "#/components/parameters/EvaluationIdParam"
+    post:
+      tags: [Evaluation]
+      operationId: runEvaluation
+      summary: Run an Evaluation
+      description: Triggers online execution against the bound HTTP Platform and updates the before/after Report.
+      responses:
+        "200":
+          description: Updated Evaluation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/evaluations/{evaluationId}/packages:
+    parameters:
+      - $ref: "#/components/parameters/EvaluationIdParam"
+    get:
+      tags: [Evaluation]
+      operationId: getEvaluationPackage
+      summary: Get an Evaluation Input Package
+      description: Gets source files and questions without expected answers so an external platform or script can execute locally.
+      responses:
+        "200":
+          description: Evaluation input package.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationPackage"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/evaluations/{evaluationId}/submissions:
+    parameters:
+      - $ref: "#/components/parameters/EvaluationIdParam"
+    post:
+      tags: [Evaluation]
+      operationId: submitEvaluationAnswers
+      summary: Submit Evaluation Answers
+      description: Submits before-modeling and after-modeling answers via REST API or async webhook callback to generate the Report.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitEvaluationAnswersReq"
+      responses:
+        "200":
+          description: Graded Evaluation with generated Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/evaluations/{evaluationId}/uploads:
+    parameters:
+      - $ref: "#/components/parameters/EvaluationIdParam"
+    post:
+      tags: [Evaluation]
+      operationId: uploadEvaluationResults
+      summary: Upload Evaluation Result Files
+      description: Uploads a combined before/after result file or separate before-modeling and after-modeling files (CSV or JSON).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                combinedFile:
+                  type: string
+                  format: binary
+                beforeFile:
+                  type: string
+                  format: binary
+                afterFile:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Graded Evaluation with generated Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports:
+    get:
+      tags: [Report]
+      operationId: listReports
+      summary: List Reports
+      description: Lists before-modeling vs after-modeling comparison Reports with pagination.
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200":
+          description: Paginated Reports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportPage"
+    post:
+      tags: [Report]
+      operationId: createReport
+      summary: Create a Report
+      description: Creates or updates a before-modeling vs after-modeling comparison Report directly.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportReq"
+      responses:
+        "201":
+          description: Created Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/{reportId}:
+    parameters:
+      - $ref: "#/components/parameters/ReportIdParam"
+    get:
+      tags: [Report]
+      operationId: getReport
+      summary: Get a Report
+      description: Gets a full before-modeling vs after-modeling comparison Report.
+      responses:
+        "200":
+          description: Report details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Report]
+      operationId: deleteReport
+      summary: Delete a Report
+      description: Deletes a Report.
+      responses:
+        "204":
+          description: Report deleted.
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -263,9 +641,81 @@ paths:
         "502":
           $ref: "#/components/responses/BadGateway"
 
+  /api/v1/settings/judge:
+    get:
+      tags:
+        - Setting
+      operationId: getJudgeSettings
+      summary: Get Judge Settings
+      description: Gets the LLM-as-Judge grading settings.
+      responses:
+        "200":
+          description: Judge settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeSettings"
+    put:
+      tags:
+        - Setting
+      operationId: updateJudgeSettings
+      summary: Update Judge Settings
+      description: Updates the LLM-as-Judge grading settings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateJudgeSettingsReq"
+      responses:
+        "200":
+          description: Updated Judge settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/settings/judge/tests:
+    post:
+      tags:
+        - Setting
+      operationId: testJudgeSettings
+      summary: Test Judge Settings
+      description: Tests LLM-as-Judge connectivity and sample semantic grading using the configured LLM settings.
+      responses:
+        "200":
+          description: Judge connectivity and sample grading result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeTestResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/reports/{reportId}/regrades:
+    parameters:
+      - $ref: "#/components/parameters/ReportIdParam"
+    post:
+      tags:
+        - Report
+      operationId: regradeReport
+      summary: Regrade a Report
+      description: Regrades an existing Report using the active LLM-as-Judge or text matching configuration.
+      responses:
+        "200":
+          description: Regraded Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   parameters:
-    Limit:
+    LimitParam:
       name: limit
       in: query
       schema:
@@ -273,22 +723,50 @@ components:
         minimum: 1
         maximum: 200
         default: 50
-    Offset:
+    OffsetParam:
       name: offset
       in: query
       schema:
         type: integer
         minimum: 0
         default: 0
-    DatasetId:
+    DatasetIdParam:
       name: datasetId
       in: path
       required: true
       schema:
         type: string
         maxLength: 32
-    PlatformId:
+    FileIdParam:
+      name: fileId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
+    QuestionIdParam:
+      name: questionId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
+    PlatformIdParam:
       name: platformId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
+    EvaluationIdParam:
+      name: evaluationId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
+    ReportIdParam:
+      name: reportId
       in: path
       required: true
       schema:
@@ -297,17 +775,109 @@ components:
 
   responses:
     BadRequest:
-      description: Invalid request.
+      description: Invalid request parameters or payload.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorBody"
     NotFound:
-      description: Resource not found.
+      description: Requested resource was not found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorBody"
+
     BadGateway:
       description: Upstream service request failed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorBody"
 
   schemas:
-    CreateDatasetReq:
+    ApiErrorBody:
+      type: object
+      properties:
+        code:
+          type: string
+        error:
+          type: string
+
+    IntegrationMode:
+      type: string
+      enum:
+        - mcp
+        - http_sync
+        - http_staged
+        - http_async
+        - push_api
+        - file_upload
+
+    EvaluationStatus:
+      type: string
+      enum:
+        - awaiting_submission
+        - running
+        - completed
+        - failed
+
+    AnswerMatchStatus:
+      type: string
+      enum:
+        - correct
+        - partial
+        - wrong
+
+    AnswerChangeKind:
+      type: string
+      enum:
+        - improved
+        - unchanged
+        - regressed
+
+    JudgeMode:
+      type: string
+      enum:
+        - llm
+        - text
+
+    JudgeSettings:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+
+    UpdateJudgeSettingsReq:
       type: object
       required:
-        - name
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+
+    JudgeTestResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        latencyMs:
+          type: integer
+        provider:
+          $ref: "#/components/schemas/LlmProvider"
+        model:
+          type: string
+        sampleStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        sampleScore:
+          type: number
+        sampleReason:
+          type: string
+
+    CreateDatasetReq:
+      type: object
+      required: [name]
       properties:
         name:
           type: string
@@ -328,6 +898,52 @@ components:
           type: string
           maxLength: 1024
 
+    CreateDatasetQuestionReq:
+      type: object
+      required: [question, expectedAnswer]
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        expectedAnswer:
+          type: string
+          minLength: 1
+          maxLength: 4000
+
+    DatasetFile:
+      type: object
+      properties:
+        id:
+          type: string
+        datasetId:
+          type: string
+        filename:
+          type: string
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+        previewText:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+
+    DatasetQuestion:
+      type: object
+      properties:
+        id:
+          type: string
+        datasetId:
+          type: string
+        question:
+          type: string
+        expectedAnswer:
+          type: string
+        createdAt:
+          type: string
+
     Dataset:
       type: object
       properties:
@@ -336,6 +952,22 @@ components:
         name:
           type: string
         description:
+          type: string
+        fileCount:
+          type: integer
+        questionCount:
+          type: integer
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetFile"
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetQuestion"
+        createdAt:
+          type: string
+        updatedAt:
           type: string
 
     DatasetPage:
@@ -364,6 +996,18 @@ components:
         description:
           type: string
           maxLength: 1024
+        integrationMode:
+          $ref: "#/components/schemas/IntegrationMode"
+        baseUrl:
+          type: string
+          maxLength: 512
+        apiKey:
+          type: string
+          maxLength: 512
+        timeoutSeconds:
+          type: integer
+          minimum: 5
+          maximum: 1800
 
     UpdatePlatformReq:
       type: object
@@ -375,6 +1019,18 @@ components:
         description:
           type: string
           maxLength: 1024
+        integrationMode:
+          $ref: "#/components/schemas/IntegrationMode"
+        baseUrl:
+          type: string
+          maxLength: 512
+        apiKey:
+          type: string
+          maxLength: 512
+        timeoutSeconds:
+          type: integer
+          minimum: 5
+          maximum: 1800
 
     Platform:
       type: object
@@ -385,6 +1041,18 @@ components:
           type: string
         description:
           type: string
+        integrationMode:
+          $ref: "#/components/schemas/IntegrationMode"
+        baseUrl:
+          type: string
+        hasApiKey:
+          type: boolean
+        timeoutSeconds:
+          type: integer
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
 
     PlatformPage:
       type: object
@@ -393,6 +1061,354 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Platform"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    PlatformConnectionResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        latencyMs:
+          type: integer
+          nullable: true
+        message:
+          type: string
+
+    CreateEvaluationReq:
+      type: object
+      required: [name, datasetId, platformId]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+        description:
+          type: string
+          maxLength: 1024
+        datasetId:
+          type: string
+          maxLength: 32
+        platformId:
+          type: string
+          maxLength: 32
+        autoStart:
+          type: boolean
+
+    Evaluation:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        datasetId:
+          type: string
+        datasetName:
+          type: string
+        platformId:
+          type: string
+        platformName:
+          type: string
+        integrationMode:
+          $ref: "#/components/schemas/IntegrationMode"
+        status:
+          $ref: "#/components/schemas/EvaluationStatus"
+        errorMessage:
+          type: string
+          nullable: true
+        externalTaskId:
+          type: string
+          nullable: true
+        reportId:
+          type: string
+          nullable: true
+        beforeAccuracy:
+          type: number
+          nullable: true
+        afterAccuracy:
+          type: number
+          nullable: true
+        accuracyDelta:
+          type: number
+          nullable: true
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    EvaluationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Evaluation"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    EvaluationPackageFile:
+      type: object
+      properties:
+        id:
+          type: string
+        filename:
+          type: string
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+        content:
+          type: string
+          nullable: true
+        downloadUrl:
+          type: string
+
+    EvaluationPackageQuestion:
+      type: object
+      properties:
+        id:
+          type: string
+        question:
+          type: string
+
+    EvaluationPackage:
+      type: object
+      properties:
+        evaluationId:
+          type: string
+        evaluationName:
+          type: string
+        datasetId:
+          type: string
+        datasetName:
+          type: string
+        submitUrl:
+          type: string
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/EvaluationPackageFile"
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/EvaluationPackageQuestion"
+
+    SubmittedAnswerItem:
+      type: object
+      properties:
+        questionId:
+          type: string
+          maxLength: 32
+        question:
+          type: string
+          maxLength: 2000
+        expectedAnswer:
+          type: string
+          maxLength: 4000
+        beforeAnswer:
+          type: string
+          maxLength: 10000
+        afterAnswer:
+          type: string
+          maxLength: 10000
+        beforeStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        afterStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        beforeScore:
+          type: number
+          minimum: 0
+          maximum: 1
+        afterScore:
+          type: number
+          minimum: 0
+          maximum: 1
+
+    CreateReportReq:
+      type: object
+      required: [name, items]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+        evaluationId:
+          type: string
+          maxLength: 32
+        datasetId:
+          type: string
+          maxLength: 32
+        datasetName:
+          type: string
+          maxLength: 64
+        platformId:
+          type: string
+          maxLength: 32
+        platformName:
+          type: string
+          maxLength: 64
+        integrationMode:
+          $ref: "#/components/schemas/IntegrationMode"
+        modelingSummary:
+          type: string
+          maxLength: 4000
+        sourceFileNames:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 256
+        items:
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items:
+            $ref: "#/components/schemas/SubmittedAnswerItem"
+
+    SubmitEvaluationAnswersReq:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [completed, failed]
+        errorMessage:
+          type: string
+          maxLength: 1024
+        modelingSummary:
+          type: string
+          maxLength: 4000
+        answers:
+          type: array
+          maxItems: 2000
+          items:
+            $ref: "#/components/schemas/SubmittedAnswerItem"
+
+    ReportSummary:
+      type: object
+      properties:
+        totalQuestions:
+          type: integer
+        beforeCorrectCount:
+          type: integer
+        beforePartialCount:
+          type: integer
+        beforeWrongCount:
+          type: integer
+        beforeAccuracy:
+          type: number
+        beforeAvgScore:
+          type: number
+        afterCorrectCount:
+          type: integer
+        afterPartialCount:
+          type: integer
+        afterWrongCount:
+          type: integer
+        afterAccuracy:
+          type: number
+        afterAvgScore:
+          type: number
+        accuracyDelta:
+          type: number
+        scoreDelta:
+          type: number
+        improvedCount:
+          type: integer
+        unchangedCount:
+          type: integer
+        regressedCount:
+          type: integer
+        judgeMode:
+          $ref: "#/components/schemas/JudgeMode"
+
+    ReportQuestionComparison:
+      type: object
+      properties:
+        index:
+          type: integer
+        questionId:
+          type: string
+        question:
+          type: string
+        expectedAnswer:
+          type: string
+        beforeAnswer:
+          type: string
+        beforeStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        beforeScore:
+          type: number
+        beforeReason:
+          type: string
+        afterAnswer:
+          type: string
+        afterStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        afterScore:
+          type: number
+        afterReason:
+          type: string
+        change:
+          $ref: "#/components/schemas/AnswerChangeKind"
+        judgeModel:
+          type: string
+        judgeFallback:
+          type: boolean
+
+    Report:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        evaluationId:
+          type: string
+        datasetId:
+          type: string
+        datasetName:
+          type: string
+        platformId:
+          type: string
+        platformName:
+          type: string
+        integrationMode:
+          $ref: "#/components/schemas/IntegrationMode"
+        modelingSummary:
+          type: string
+        sourceFiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetFile"
+        summary:
+          $ref: "#/components/schemas/ReportSummary"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportQuestionComparison"
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    ReportPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Report"
         total:
           type: integer
         limit:
