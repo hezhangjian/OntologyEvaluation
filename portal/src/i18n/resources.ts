@@ -3,6 +3,30 @@ export type LocaleResource<T> = {
 };
 
 export const enUS = {
+  datasets: {
+    cancel: "Cancel",
+    count: "{{count}} datasets",
+    createAction: "New Dataset",
+    createTitle: "New Dataset",
+    deleteAction: "Delete",
+    deleteConfirm: "Delete dataset \"{{name}}\"?",
+    deleteError: "Failed to delete dataset.",
+    descriptionLabel: "Description",
+    descriptionPlaceholder: "Optional notes about this dataset",
+    editAction: "Edit",
+    editTitle: "Edit Dataset",
+    empty: "No datasets yet.",
+    loadError: "Failed to load datasets. Please ensure the server is running.",
+    loading: "Loading datasets...",
+    nameLabel: "Name",
+    namePlaceholder: "Enter dataset name",
+    nameRequired: "Please enter a dataset name.",
+    noDescription: "No description",
+    retry: "Retry",
+    save: "Save",
+    saveError: "Failed to save dataset.",
+    saving: "Saving...",
+  },
   header: {
     breadcrumbLabel: "Breadcrumb",
     overview: "Overview",
@@ -107,6 +131,30 @@ export const enUS = {
 } as const;
 
 export const zhCN: LocaleResource<typeof enUS> = {
+  datasets: {
+    cancel: "取消",
+    count: "共 {{count}} 个数据集",
+    createAction: "新建数据集",
+    createTitle: "新建数据集",
+    deleteAction: "删除",
+    deleteConfirm: "确认删除数据集「{{name}}」吗？",
+    deleteError: "删除数据集失败。",
+    descriptionLabel: "描述",
+    descriptionPlaceholder: "可选，填写数据集说明",
+    editAction: "编辑",
+    editTitle: "编辑数据集",
+    empty: "暂无数据集",
+    loadError: "加载数据集列表失败，请确认后端服务已启动。",
+    loading: "正在加载数据集...",
+    nameLabel: "名称",
+    namePlaceholder: "输入数据集名称",
+    nameRequired: "请输入数据集名称。",
+    noDescription: "暂无描述",
+    retry: "重试",
+    save: "保存",
+    saveError: "保存数据集失败。",
+    saving: "保存中...",
+  },
   header: {
     breadcrumbLabel: "面包屑导航",
     overview: "概览",

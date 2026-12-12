@@ -3,13 +3,18 @@
  * Do not make direct changes to the file.
  */
 import type {
+  CreateDatasetReq,
   CreatePlatformReq,
+  Dataset,
+  DatasetPage,
+  ListDatasetsParams,
   ListLlmModelsReq,
   ListPlatformsParams,
   LlmModelList,
   LlmSettings,
   Platform,
   PlatformPage,
+  UpdateDatasetReq,
   UpdateLlmSettingsReq,
   UpdatePlatformReq
 } from './schema.gen';
@@ -40,6 +45,135 @@ const jsonRequestOptions = <Method extends string>(method: Method, body: unknown
   headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
   body: JSON.stringify(body),
 });
+
+export const getListDatasetsUrl = (params?: ListDatasetsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/datasets?${stringifiedParams}` : `/api/v1/datasets`
+}
+
+/**
+ * Lists Datasets with pagination.
+ * @summary List Datasets
+ */
+export const listDatasets = async (params?: ListDatasetsParams, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetPage> => {
+
+  return apiFetch<DatasetPage>(getListDatasetsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getCreateDatasetUrl = () => {
+
+
+
+
+  return `/api/v1/datasets`
+}
+
+/**
+ * Creates a Dataset.
+ * @summary Create a Dataset
+ */
+export const createDataset = async (createDatasetReq: CreateDatasetReq, options?: Parameters<typeof apiFetch>[1]): Promise<Dataset> => {
+
+  return apiFetch<Dataset>(getCreateDatasetUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createDatasetReq, options?.headers)
+  }
+);}
+
+
+
+export const getGetDatasetUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}`
+}
+
+/**
+ * Gets a Dataset.
+ * @summary Get a Dataset
+ */
+export const getDataset = async (datasetId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Dataset> => {
+
+  return apiFetch<Dataset>(getGetDatasetUrl(datasetId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getUpdateDatasetUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}`
+}
+
+/**
+ * Updates a Dataset.
+ * @summary Update a Dataset
+ */
+export const updateDataset = async (datasetId: string,
+    updateDatasetReq: UpdateDatasetReq, options?: Parameters<typeof apiFetch>[1]): Promise<Dataset> => {
+
+  return apiFetch<Dataset>(getUpdateDatasetUrl(datasetId),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateDatasetReq, options?.headers)
+  }
+);}
+
+
+
+export const getDeleteDatasetUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}`
+}
+
+/**
+ * Deletes a Dataset.
+ * @summary Delete a Dataset
+ */
+export const deleteDataset = async (datasetId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteDatasetUrl(datasetId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
 
 export const getListPlatformsUrl = (params?: ListPlatformsParams,) => {
   const normalizedParams = new URLSearchParams();
