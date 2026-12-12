@@ -2,10 +2,15 @@ import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { drizzle, type NodeSQLiteDatabase } from 'drizzle-orm/node-sqlite';
+
+export type AppDatabase = NodeSQLiteDatabase & {
+  $client: DatabaseSync;
+};
 
 declare module 'fastify' {
   interface FastifyInstance {
-    db: DatabaseSync;
+    db: AppDatabase;
   }
 }
 
@@ -15,19 +20,19 @@ const DEFAULT_DATABASE_PATH = path.join(
   'ontology-evaluation.db',
 );
 
-export function openDatabase(dbPath = DEFAULT_DATABASE_PATH): DatabaseSync {
+export function openDatabase(dbPath = DEFAULT_DATABASE_PATH): AppDatabase {
   if (dbPath !== ':memory:') {
     mkdirSync(path.dirname(dbPath), { recursive: true });
   }
 
-  const db = new DatabaseSync(dbPath);
+  const client = new DatabaseSync(dbPath);
   try {
-    db.exec('PRAGMA journal_mode = WAL');
-    db.exec('PRAGMA foreign_keys = ON');
-    db.exec('PRAGMA busy_timeout = 5000');
-    return db;
+    client.exec('PRAGMA journal_mode = WAL');
+    client.exec('PRAGMA foreign_keys = ON');
+    client.exec('PRAGMA busy_timeout = 5000');
+    return drizzle({ client });
   } catch (error) {
-    db.close();
+    client.close();
     throw error;
   }
 }
