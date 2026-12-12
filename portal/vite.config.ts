@@ -10,6 +10,14 @@ const apiProxy: Record<string, ProxyOptions> = {
     changeOrigin: true,
     target: DEFAULT_API_TARGET,
   },
+  "/mcp": {
+    changeOrigin: true,
+    target: DEFAULT_API_TARGET,
+  },
+  "/mock": {
+    changeOrigin: true,
+    target: DEFAULT_API_TARGET,
+  },
 };
 
 export default defineConfig({
