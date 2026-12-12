@@ -6,12 +6,108 @@ info:
 servers:
   - url: http://localhost:15052
 tags:
+  - name: Dataset
+    description: Evaluation datasets.
   - name: Platform
     description: Ontology platforms.
   - name: Setting
     description: System settings.
 
 paths:
+  /api/v1/datasets:
+    get:
+      tags:
+        - Dataset
+      operationId: listDatasets
+      summary: List Datasets
+      description: Lists Datasets with pagination.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated Datasets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+    post:
+      tags:
+        - Dataset
+      operationId: createDataset
+      summary: Create a Dataset
+      description: Creates a Dataset.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDatasetReq"
+      responses:
+        "201":
+          description: Created Dataset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/datasets/{datasetId}:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      tags:
+        - Dataset
+      operationId: getDataset
+      summary: Get a Dataset
+      description: Gets a Dataset.
+      responses:
+        "200":
+          description: Dataset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags:
+        - Dataset
+      operationId: updateDataset
+      summary: Update a Dataset
+      description: Updates a Dataset.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDatasetReq"
+      responses:
+        "200":
+          description: Updated Dataset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags:
+        - Dataset
+      operationId: deleteDataset
+      summary: Delete a Dataset
+      description: Deletes a Dataset.
+      responses:
+        "204":
+          description: Deleted Dataset.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/platforms:
     get:
       tags:
@@ -184,6 +280,13 @@ components:
         type: integer
         minimum: 0
         default: 0
+    DatasetId:
+      name: datasetId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
     PlatformId:
       name: platformId
       in: path
@@ -201,6 +304,54 @@ components:
       description: Upstream service request failed.
 
   schemas:
+    CreateDatasetReq:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+        description:
+          type: string
+          maxLength: 1024
+
+    UpdateDatasetReq:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+        description:
+          type: string
+          maxLength: 1024
+
+    Dataset:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+
+    DatasetPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Dataset"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
     CreatePlatformReq:
       type: object
       required:

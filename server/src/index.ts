@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { registerDatasetRoutes } from './datasets/routes.js';
 import { openDatabase } from './db/index.js';
 import { registerPlatformRoutes } from './platforms/routes.js';
 import { registerSettingsRoutes } from './settings/routes.js';
@@ -28,6 +29,7 @@ const start = async () => {
   try {
     await app.register(registerSettingsRoutes);
     await app.register(registerPlatformRoutes);
+    await app.register(registerDatasetRoutes);
     await app.listen({port: 15052, host: '0.0.0.0'});
   } catch (err) {
     app.log.error(err);

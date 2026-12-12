@@ -3,6 +3,7 @@ import { matchPath, Route, Routes, useLocation } from "react-router";
 import { AppHeader } from "@/components/app-header/AppHeader";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { findActiveNavItem } from "@/navigation";
+import { DatasetsPage } from "@/pages/datasets/DatasetsPage";
 import { PlatformsPage } from "@/pages/platforms/PlatformsPage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import "./App.css";
@@ -31,7 +32,7 @@ function App() {
             <Route element={null} path="/" />
             <Route element={null} path="/evaluations/*" />
             <Route element={null} path="/reports/*" />
-            <Route element={null} path="/datasets/*" />
+            <Route element={<DatasetsPage />} path="/datasets/*" />
             <Route element={<PlatformsPage />} path="/platforms/*" />
             <Route element={<SettingsPage />} path="/settings/*" />
             <Route element={null} path="*" />
