@@ -1,4 +1,7 @@
 import Fastify from 'fastify';
+import { openDatabase } from './db/index.js';
+
+const db = openDatabase();
 
 const app = Fastify({
   logger: {
@@ -12,6 +15,11 @@ const app = Fastify({
       }
     }
   }
+});
+
+app.decorate('db', db);
+app.addHook('onClose', async () => {
+  db.close();
 });
 
 const start = async () => {
