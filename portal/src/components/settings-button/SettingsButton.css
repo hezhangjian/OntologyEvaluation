@@ -1,0 +1,28 @@
+.settings-button {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--text-muted);
+  background: transparent;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.settings-button:hover {
+  border-color: var(--control-hover-border);
+  color: var(--text-primary);
+  background: var(--control-hover-bg);
+}
+
+.settings-button.is-active {
+  border-color: var(--control-hover-border);
+  color: var(--text-primary);
+  background: var(--nav-active-bg);
+}

@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { LanguageToggle } from "@/components/language-toggle/LanguageToggle";
+import { SettingsButton } from "@/components/settings-button/SettingsButton";
 import { ThemeToggle } from "@/components/theme-toggle/ThemeToggle";
 import "./AppHeader.css";
 
@@ -80,6 +81,7 @@ export function AppHeader({ actions, breadcrumbs }: AppHeaderProps) {
 
       <div className="app-header-utilities">
         {actions && <div className="app-header-actions">{actions}</div>}
+        <SettingsButton />
         <ThemeToggle />
         <LanguageToggle />
       </div>

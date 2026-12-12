@@ -1,19 +1,24 @@
 import { useTranslation } from "react-i18next";
-import { Route, Routes, useLocation } from "react-router";
+import { matchPath, Route, Routes, useLocation } from "react-router";
 import { AppHeader } from "@/components/app-header/AppHeader";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { findActiveNavItem } from "@/navigation";
+import { SettingsPage } from "@/pages/settings/SettingsPage";
 import "./App.css";
 
 function App() {
   const { pathname } = useLocation();
   const { t } = useTranslation();
   const activeItem = findActiveNavItem(pathname);
+  const isSettingsPage =
+    matchPath({ end: false, path: "/settings" }, pathname) !== null;
   const breadcrumbs = activeItem
     ? [{ label: t(`nav.${activeItem.key}`) }]
-    : pathname === "/"
-      ? undefined
-      : [];
+    : isSettingsPage
+      ? [{ label: t("settings.title") }]
+      : pathname === "/"
+        ? undefined
+        : [];
 
   return (
     <div className="app-shell">
@@ -27,6 +32,7 @@ function App() {
             <Route element={null} path="/reports/*" />
             <Route element={null} path="/datasets/*" />
             <Route element={null} path="/platforms/*" />
+            <Route element={<SettingsPage />} path="/settings/*" />
             <Route element={null} path="*" />
           </Routes>
         </main>
