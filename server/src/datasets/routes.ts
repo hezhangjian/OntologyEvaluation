@@ -6,7 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import {
   createDataset,
   deleteDataset,
-  ensureDatasetsTable,
+  ensureDatasetTable,
   getDataset,
   listDatasets,
   updateDataset,
@@ -28,7 +28,7 @@ const datasetFields = {
 export async function registerDatasetRoutes(
   app: FastifyInstance,
 ): Promise<void> {
-  ensureDatasetsTable(app.db);
+  ensureDatasetTable(app.db);
 
   app.get<{ Querystring: { limit: number; offset: number } }>(
     '/api/v1/datasets',

@@ -9,8 +9,8 @@ import { count, desc, eq } from 'drizzle-orm';
 import { index, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type { AppDatabase } from '../db/index.js';
 
-export const datasets = sqliteTable(
-  'datasets',
+export const dataset = sqliteTable(
+  'dataset',
   {
     id: text('id').primaryKey(),
     name: text('name').notNull(),
@@ -18,22 +18,22 @@ export const datasets = sqliteTable(
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },
-  (table) => [index('idx_datasets_updated_at').on(table.updatedAt)],
+  (table) => [index('idx_dataset_updated_at').on(table.updatedAt)],
 );
 
-type DatasetRow = typeof datasets.$inferSelect;
+type DatasetRow = typeof dataset.$inferSelect;
 
-export function ensureDatasetsTable(db: AppDatabase): void {
+export function ensureDatasetTable(db: AppDatabase): void {
   db.$client.exec(`
-    CREATE TABLE IF NOT EXISTS datasets (
+    CREATE TABLE IF NOT EXISTS dataset (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
-    CREATE INDEX IF NOT EXISTS idx_datasets_updated_at
-      ON datasets (updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_dataset_updated_at
+      ON dataset (updated_at DESC);
   `);
 }
 
@@ -50,11 +50,11 @@ export function listDatasets(
   limit: number,
   offset: number,
 ): DatasetPage {
-  const totalRow = db.select({ total: count() }).from(datasets).get();
+  const totalRow = db.select({ total: count() }).from(dataset).get();
   const rows = db
     .select()
-    .from(datasets)
-    .orderBy(desc(datasets.updatedAt), desc(datasets.id))
+    .from(dataset)
+    .orderBy(desc(dataset.updatedAt), desc(dataset.id))
     .limit(limit)
     .offset(offset)
     .all();
@@ -68,7 +68,7 @@ export function listDatasets(
 }
 
 export function getDataset(db: AppDatabase, id: string): Dataset | null {
-  const row = db.select().from(datasets).where(eq(datasets.id, id)).get();
+  const row = db.select().from(dataset).where(eq(dataset.id, id)).get();
   return row ? toPublicDataset(row) : null;
 }
 
@@ -81,7 +81,7 @@ export function createDataset(
   const description = (req.description ?? '').trim();
   const now = new Date().toISOString();
 
-  db.insert(datasets)
+  db.insert(dataset)
     .values({
       id,
       name,
@@ -99,7 +99,7 @@ export function updateDataset(
   id: string,
   req: UpdateDatasetReq,
 ): Dataset | null {
-  const updates: Partial<typeof datasets.$inferInsert> = {
+  const updates: Partial<typeof dataset.$inferInsert> = {
     updatedAt: new Date().toISOString(),
   };
   if (req.name !== undefined) {
@@ -110,9 +110,9 @@ export function updateDataset(
   }
 
   const row = db
-    .update(datasets)
+    .update(dataset)
     .set(updates)
-    .where(eq(datasets.id, id))
+    .where(eq(dataset.id, id))
     .returning()
     .get();
 
@@ -120,6 +120,6 @@ export function updateDataset(
 }
 
 export function deleteDataset(db: AppDatabase, id: string): boolean {
-  const result = db.delete(datasets).where(eq(datasets.id, id)).run();
+  const result = db.delete(dataset).where(eq(dataset.id, id)).run();
   return result.changes > 0;
 }
