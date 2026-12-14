@@ -18,11 +18,11 @@ export interface StoredLlmSettings {
 
 export const systemSettings = sqliteTable('system_settings', {
   key: text('key').primaryKey(),
-  value: text('value', { mode: 'json' }).$type<unknown>().notNull(),
+  value: text('value', { mode: 'json' }).$type<StoredLlmSettings>().notNull(),
+  updatedAt: text('updated_at').notNull(),
 });
 
 const LLM_SETTING_KEY = 'llm';
-const VALID_PROVIDERS = new Set<string>(Object.values(LlmProvider));
 
 const DEFAULT_LLM_SETTINGS: StoredLlmSettings = {
   provider: LlmProvider['openai-compatible'],
@@ -37,13 +37,10 @@ export function ensureSystemSettingsTable(db: AppDatabase): void {
   db.$client.exec(`
     CREATE TABLE IF NOT EXISTS system_settings (
       key TEXT PRIMARY KEY,
-      value TEXT NOT NULL
+      value TEXT NOT NULL,
+      updated_at TEXT NOT NULL
     );
   `);
-}
-
-function isLlmProvider(value: unknown): value is LlmProvider {
-  return typeof value === 'string' && VALID_PROVIDERS.has(value);
 }
 
 export function isValidHttpUrl(value: string): boolean {
@@ -78,41 +75,6 @@ export function toPublicLlmSettings(stored: StoredLlmSettings): LlmSettings {
   };
 }
 
-function parseStoredValue(raw: unknown): StoredLlmSettings {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ...DEFAULT_LLM_SETTINGS };
-  }
-
-  const parsed = raw as Record<string, unknown>;
-  return {
-    provider: isLlmProvider(parsed.provider)
-      ? parsed.provider
-      : DEFAULT_LLM_SETTINGS.provider,
-    baseUrl:
-      typeof parsed.baseUrl === 'string'
-        ? parsed.baseUrl
-        : DEFAULT_LLM_SETTINGS.baseUrl,
-    model:
-      typeof parsed.model === 'string'
-        ? parsed.model
-        : DEFAULT_LLM_SETTINGS.model,
-    apiKey:
-      typeof parsed.apiKey === 'string'
-        ? parsed.apiKey
-        : DEFAULT_LLM_SETTINGS.apiKey,
-    temperature:
-      typeof parsed.temperature === 'number' &&
-      Number.isFinite(parsed.temperature)
-        ? parsed.temperature
-        : DEFAULT_LLM_SETTINGS.temperature,
-    timeoutSeconds:
-      typeof parsed.timeoutSeconds === 'number' &&
-      Number.isInteger(parsed.timeoutSeconds)
-        ? parsed.timeoutSeconds
-        : DEFAULT_LLM_SETTINGS.timeoutSeconds,
-  };
-}
-
 export function readStoredLlmSettings(db: AppDatabase): StoredLlmSettings {
   const row = db
     .select({ value: systemSettings.value })
@@ -120,11 +82,7 @@ export function readStoredLlmSettings(db: AppDatabase): StoredLlmSettings {
     .where(eq(systemSettings.key, LLM_SETTING_KEY))
     .get();
 
-  if (!row) {
-    return { ...DEFAULT_LLM_SETTINGS };
-  }
-
-  return parseStoredValue(row.value);
+  return row ? row.value : { ...DEFAULT_LLM_SETTINGS };
 }
 
 export function readLlmSettings(db: AppDatabase): LlmSettings {
@@ -153,12 +111,13 @@ export function saveLlmSettings(
     temperature: req.temperature ?? current.temperature,
     timeoutSeconds: req.timeoutSeconds ?? current.timeoutSeconds,
   };
+  const updatedAt = new Date().toISOString();
 
   db.insert(systemSettings)
-    .values({ key: LLM_SETTING_KEY, value: next })
+    .values({ key: LLM_SETTING_KEY, value: next, updatedAt })
     .onConflictDoUpdate({
       target: systemSettings.key,
-      set: { value: next },
+      set: { value: next, updatedAt },
     })
     .run();
 

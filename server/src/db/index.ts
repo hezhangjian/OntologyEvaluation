@@ -14,13 +14,21 @@ declare module 'fastify' {
   }
 }
 
-const DEFAULT_DATABASE_PATH = path.join(
+export const DEFAULT_DATABASE_PATH = path.join(
   homedir(),
   '.ontology-evaluation',
   'ontology-evaluation.db',
 );
 
-export function openDatabase(dbPath = DEFAULT_DATABASE_PATH): AppDatabase {
+export function resolveDatabasePath(): string {
+  const configured = process.env.OE_DB_PATH?.trim();
+  if (!configured) {
+    return DEFAULT_DATABASE_PATH;
+  }
+  return configured === ':memory:' ? ':memory:' : path.resolve(configured);
+}
+
+export function openDatabase(dbPath = resolveDatabasePath()): AppDatabase {
   if (dbPath !== ':memory:') {
     mkdirSync(path.dirname(dbPath), { recursive: true });
   }
