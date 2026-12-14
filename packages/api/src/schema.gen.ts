@@ -761,6 +761,175 @@ export interface TaskPage {
   offset?: number;
 }
 
+export type OntologyFormat = typeof OntologyFormat[keyof typeof OntologyFormat];
+
+
+export const OntologyFormat = {
+  turtle: 'turtle',
+  rdf_xml: 'rdf_xml',
+  json_ld: 'json_ld',
+  sql_ddl: 'sql_ddl',
+  unknown: 'unknown',
+} as const;
+
+export type OntologyNodeKind = typeof OntologyNodeKind[keyof typeof OntologyNodeKind];
+
+
+export const OntologyNodeKind = {
+  class: 'class',
+  instance: 'instance',
+  table: 'table',
+} as const;
+
+export type OntologyEdgeKind = typeof OntologyEdgeKind[keyof typeof OntologyEdgeKind];
+
+
+export const OntologyEdgeKind = {
+  subClassOf: 'subClassOf',
+  objectProperty: 'objectProperty',
+  foreignKey: 'foreignKey',
+  instanceOf: 'instanceOf',
+  relation: 'relation',
+} as const;
+
+export type OntologyIssueSeverity = typeof OntologyIssueSeverity[keyof typeof OntologyIssueSeverity];
+
+
+export const OntologyIssueSeverity = {
+  info: 'info',
+  warning: 'warning',
+} as const;
+
+export interface AnalyzeOntologyReq {
+  /**
+     * @minLength 1
+     * @maxLength 524288
+     */
+  content: string;
+  /** @maxLength 255 */
+  fileName?: string;
+  format?: OntologyFormat;
+}
+
+export interface OntologyGraphNode {
+  id?: string;
+  label?: string;
+  kind?: OntologyNodeKind;
+  description?: string;
+  /** @nullable */
+  parentId?: string | null;
+  propertyCount?: number;
+  instanceCount?: number;
+}
+
+export interface OntologyGraphEdge {
+  source?: string;
+  target?: string;
+  label?: string;
+  kind?: OntologyEdgeKind;
+}
+
+export interface OntologyAnalysisIssue {
+  severity?: OntologyIssueSeverity;
+  code?: string;
+  message?: string;
+  /** @nullable */
+  target?: string | null;
+}
+
+export interface OntologyAnalysisSummary {
+  classCount?: number;
+  relationCount?: number;
+  propertyCount?: number;
+  instanceCount?: number;
+  axiomCount?: number;
+  maxHierarchyDepth?: number;
+  orphanClassCount?: number;
+  documentationCoverage?: number;
+  connectedComponents?: number;
+  qualityScore?: number;
+}
+
+export interface OntologyAnalysis {
+  fileName?: string;
+  format?: OntologyFormat;
+  summary?: OntologyAnalysisSummary;
+  nodes?: OntologyGraphNode[];
+  edges?: OntologyGraphEdge[];
+  issues?: OntologyAnalysisIssue[];
+  truncated?: boolean;
+}
+
+export interface DiffOntologiesReq {
+  /** @maxLength 32 */
+  datasetId?: string;
+  /** @maxLength 32 */
+  baseDocumentId?: string;
+  /** @maxLength 32 */
+  candidateDocumentId?: string;
+  /** @maxLength 524288 */
+  baseContent?: string;
+  /** @maxLength 255 */
+  baseFileName?: string;
+  /** @maxLength 524288 */
+  candidateContent?: string;
+  /** @maxLength 255 */
+  candidateFileName?: string;
+}
+
+export interface OntologyDiffDelta {
+  classDelta?: number;
+  propertyDelta?: number;
+  relationDelta?: number;
+  instanceDelta?: number;
+  depthDelta?: number;
+  orphanDelta?: number;
+  documentationCoverageDelta?: number;
+  qualityScoreDelta?: number;
+}
+
+export interface OntologyDiffResult {
+  base?: OntologyAnalysis;
+  candidate?: OntologyAnalysis;
+  delta?: OntologyDiffDelta;
+  addedClasses?: OntologyGraphNode[];
+  removedClasses?: OntologyGraphNode[];
+  retainedClassCount?: number;
+  addedEdges?: OntologyGraphEdge[];
+  removedEdges?: OntologyGraphEdge[];
+  retainedEdgeCount?: number;
+}
+
+export interface CsvTableInput {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  fileName: string;
+  /**
+     * @minLength 1
+     * @maxLength 524288
+     */
+  content: string;
+}
+
+export interface SynthesizeOntologyFromCsvReq {
+  /**
+     * @minItems 1
+     * @maxItems 32
+     */
+  tables: CsvTableInput[];
+}
+
+export interface SynthesizeOntologyFromCsvResp {
+  turtle?: string;
+  sourceCsvFiles?: string[];
+  classCount?: number;
+  objectPropertyCount?: number;
+  datatypePropertyCount?: number;
+  analysis?: OntologyAnalysis;
+}
+
 /**
  * Invalid request.
  */

@@ -3,6 +3,7 @@
  * Do not make direct changes to the file.
  */
 import type {
+  AnalyzeOntologyReq,
   Connector,
   ConnectorPage,
   CreateDataSourceReq,
@@ -24,6 +25,7 @@ import type {
   DatasetTable,
   DatasetTableList,
   DatasetTablePage,
+  DiffOntologiesReq,
   ImportDatasetQaPairsBody,
   ImportDatasetQaPairsResp,
   ListConnectorsParams,
@@ -38,10 +40,14 @@ import type {
   ListTasksParams,
   LlmModelList,
   LlmSettings,
+  OntologyAnalysis,
+  OntologyDiffResult,
   Platform,
   PlatformPage,
   Report,
   ReportPage,
+  SynthesizeOntologyFromCsvReq,
+  SynthesizeOntologyFromCsvResp,
   Task,
   TaskPage,
   TestDataSourceReq,
@@ -578,6 +584,33 @@ export const downloadDatasetDocument = async (datasetId: string,
     documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
 
   return apiFetch<Blob>(getDownloadDatasetDocumentUrl(datasetId,documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getAnalyzeDatasetDocumentUrl = (datasetId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/documents/${documentId}/analysis`
+}
+
+/**
+ * Analyzes a Turtle, OWL/RDF-XML, JSON-LD, SKOS, or SQL DDL Dataset Document and returns structural metrics, graph nodes/edges, and diagnostics.
+ * @summary Analyze a Dataset Document
+ */
+export const analyzeDatasetDocument = async (datasetId: string,
+    documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<OntologyAnalysis> => {
+
+  return apiFetch<OntologyAnalysis>(getAnalyzeDatasetDocumentUrl(datasetId,documentId),
   {
     ...options,
     method: 'GET'
@@ -1348,5 +1381,74 @@ export const listLlmModels = async (listLlmModelsReq: ListLlmModelsReq, options?
   {
     ...options,
     ...jsonRequestOptions('POST', listLlmModelsReq, options?.headers)
+  }
+);}
+
+
+
+export const getAnalyzeOntologyTextUrl = () => {
+
+
+
+
+  return `/api/v1/ontology-analyses`
+}
+
+/**
+ * Parses inline Turtle, OWL/RDF-XML, JSON-LD, SKOS, or SQL DDL text and returns structural quality metrics, graph nodes/edges, and diagnostics.
+ * @summary Analyze Raw Ontology Text
+ */
+export const analyzeOntologyText = async (analyzeOntologyReq: AnalyzeOntologyReq, options?: Parameters<typeof apiFetch>[1]): Promise<OntologyAnalysis> => {
+
+  return apiFetch<OntologyAnalysis>(getAnalyzeOntologyTextUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', analyzeOntologyReq, options?.headers)
+  }
+);}
+
+
+
+export const getDiffOntologiesUrl = () => {
+
+
+
+
+  return `/api/v1/ontology-diffs`
+}
+
+/**
+ * Computes structural differences between two inline ontology texts or two Dataset Documents.
+ * @summary Compare Two Ontologies Structurally
+ */
+export const diffOntologies = async (diffOntologiesReq: DiffOntologiesReq, options?: Parameters<typeof apiFetch>[1]): Promise<OntologyDiffResult> => {
+
+  return apiFetch<OntologyDiffResult>(getDiffOntologiesUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', diffOntologiesReq, options?.headers)
+  }
+);}
+
+
+
+export const getSynthesizeOntologyFromCsvUrl = () => {
+
+
+
+
+  return `/api/v1/ontology-syntheses`
+}
+
+/**
+ * Infers OWL classes, datatype properties, and foreign-key object properties from inline CSV tables and returns the synthesized Turtle ontology with structural analysis.
+ * @summary Synthesize Turtle Ontology from CSV Tables
+ */
+export const synthesizeOntologyFromCsv = async (synthesizeOntologyFromCsvReq: SynthesizeOntologyFromCsvReq, options?: Parameters<typeof apiFetch>[1]): Promise<SynthesizeOntologyFromCsvResp> => {
+
+  return apiFetch<SynthesizeOntologyFromCsvResp>(getSynthesizeOntologyFromCsvUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', synthesizeOntologyFromCsvReq, options?.headers)
   }
 );}
