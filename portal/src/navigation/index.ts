@@ -12,13 +12,13 @@ export const navKeys = [
   "evaluations",
   "reports",
   "datasets",
-  "connectors",
   "platforms",
+  "connectors",
 ] as const;
 
 export type NavKey = (typeof navKeys)[number];
 
-export const navSections = ["workflow", "foundation"] as const;
+export const navSections = ["workflow", "foundation", "integration"] as const;
 
 export type NavSection = (typeof navSections)[number];
 
@@ -49,16 +49,16 @@ export const primaryNavItems: readonly NavItem[] = [
     section: "foundation",
   },
   {
-    href: "/connectors",
-    icon: Plug,
-    key: "connectors",
-    section: "foundation",
-  },
-  {
     href: "/platforms",
     icon: Server,
     key: "platforms",
     section: "foundation",
+  },
+  {
+    href: "/connectors",
+    icon: Plug,
+    key: "connectors",
+    section: "integration",
   },
 ];
 
