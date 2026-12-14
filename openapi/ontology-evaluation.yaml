@@ -8,6 +8,8 @@ servers:
 tags:
   - name: Connector
     description: Ontology platform connectors.
+  - name: DataSource
+    description: Relational data sources.
   - name: Dataset
     description: Evaluation datasets.
   - name: Platform
@@ -54,6 +56,146 @@ paths:
                 $ref: "#/components/schemas/Connector"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/v1/data-sources:
+    get:
+      tags:
+        - DataSource
+      operationId: listDataSources
+      summary: List DataSources
+      description: Lists DataSources with pagination.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated DataSources.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSourcePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+    post:
+      tags:
+        - DataSource
+      operationId: createDataSource
+      summary: Create a DataSource
+      description: Creates a DataSource.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDataSourceReq"
+      responses:
+        "201":
+          description: Created DataSource.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSource"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/data-sources/test:
+    post:
+      tags:
+        - DataSource
+      operationId: testDataSourceConnection
+      summary: Test a DataSource Connection
+      description: Tests connectivity for the given DataSource configuration.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestDataSourceReq"
+      responses:
+        "200":
+          description: DataSource connection test succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestDataSourceResp"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+
+  /api/v1/data-sources/{dataSourceId}:
+    parameters:
+      - $ref: "#/components/parameters/DataSourceId"
+    get:
+      tags:
+        - DataSource
+      operationId: getDataSource
+      summary: Get a DataSource
+      description: Gets a DataSource.
+      responses:
+        "200":
+          description: DataSource.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSource"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags:
+        - DataSource
+      operationId: updateDataSource
+      summary: Update a DataSource
+      description: Updates a DataSource.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDataSourceReq"
+      responses:
+        "200":
+          description: Updated DataSource.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSource"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags:
+        - DataSource
+      operationId: deleteDataSource
+      summary: Delete a DataSource
+      description: Deletes a DataSource.
+      responses:
+        "204":
+          description: Deleted DataSource.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/data-sources/{dataSourceId}/tables:
+    parameters:
+      - $ref: "#/components/parameters/DataSourceId"
+    get:
+      tags:
+        - DataSource
+      operationId: listDataSourceTables
+      summary: List DataSource Tables
+      description: Lists tables and columns discovered from a DataSource.
+      responses:
+        "200":
+          description: Discovered DataSource tables.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSourceTableList"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
 
   /api/v1/datasets:
     get:
@@ -571,6 +713,13 @@ components:
       schema:
         type: string
         maxLength: 32
+    DataSourceId:
+      name: dataSourceId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
     DatasetId:
       name: datasetId
       in: path
@@ -641,6 +790,281 @@ components:
           type: integer
         offset:
           type: integer
+
+    DataSourceType:
+      type: string
+      enum:
+        - postgresql
+        - mysql
+
+    PostgresqlDataSourceConfig:
+      type: object
+      properties:
+        host:
+          type: string
+        port:
+          type: integer
+        database:
+          type: string
+        username:
+          type: string
+        passwordConfigured:
+          type: boolean
+        passwordMasked:
+          type: string
+
+    CreatePostgresqlDataSourceConfigReq:
+      type: object
+      required:
+        - host
+        - database
+        - username
+      properties:
+        host:
+          type: string
+          minLength: 1
+          maxLength: 255
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        database:
+          type: string
+          minLength: 1
+          maxLength: 128
+        username:
+          type: string
+          minLength: 1
+          maxLength: 128
+        password:
+          type: string
+          maxLength: 512
+
+    UpdatePostgresqlDataSourceConfigReq:
+      type: object
+      properties:
+        host:
+          type: string
+          minLength: 1
+          maxLength: 255
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        database:
+          type: string
+          minLength: 1
+          maxLength: 128
+        username:
+          type: string
+          minLength: 1
+          maxLength: 128
+        password:
+          type: string
+          maxLength: 512
+        clearPassword:
+          type: boolean
+
+    MysqlDataSourceConfig:
+      type: object
+      properties:
+        host:
+          type: string
+        port:
+          type: integer
+        database:
+          type: string
+        username:
+          type: string
+        passwordConfigured:
+          type: boolean
+        passwordMasked:
+          type: string
+
+    CreateMysqlDataSourceConfigReq:
+      type: object
+      required:
+        - host
+        - database
+        - username
+      properties:
+        host:
+          type: string
+          minLength: 1
+          maxLength: 255
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        database:
+          type: string
+          minLength: 1
+          maxLength: 128
+        username:
+          type: string
+          minLength: 1
+          maxLength: 128
+        password:
+          type: string
+          maxLength: 512
+
+    UpdateMysqlDataSourceConfigReq:
+      type: object
+      properties:
+        host:
+          type: string
+          minLength: 1
+          maxLength: 255
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        database:
+          type: string
+          minLength: 1
+          maxLength: 128
+        username:
+          type: string
+          minLength: 1
+          maxLength: 128
+        password:
+          type: string
+          maxLength: 512
+        clearPassword:
+          type: boolean
+
+    CreateDataSourceReq:
+      type: object
+      required:
+        - name
+        - type
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+        description:
+          type: string
+          maxLength: 1024
+        type:
+          $ref: "#/components/schemas/DataSourceType"
+        postgresqlConfig:
+          $ref: "#/components/schemas/CreatePostgresqlDataSourceConfigReq"
+        mysqlConfig:
+          $ref: "#/components/schemas/CreateMysqlDataSourceConfigReq"
+
+    UpdateDataSourceReq:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+        description:
+          type: string
+          maxLength: 1024
+        type:
+          $ref: "#/components/schemas/DataSourceType"
+        postgresqlConfig:
+          $ref: "#/components/schemas/UpdatePostgresqlDataSourceConfigReq"
+        mysqlConfig:
+          $ref: "#/components/schemas/UpdateMysqlDataSourceConfigReq"
+
+    TestDataSourceReq:
+      type: object
+      required:
+        - type
+      properties:
+        dataSourceId:
+          type: string
+          minLength: 1
+          maxLength: 32
+        useStoredPassword:
+          type: boolean
+        type:
+          $ref: "#/components/schemas/DataSourceType"
+        postgresqlConfig:
+          $ref: "#/components/schemas/CreatePostgresqlDataSourceConfigReq"
+        mysqlConfig:
+          $ref: "#/components/schemas/CreateMysqlDataSourceConfigReq"
+
+    TestDataSourceResp:
+      type: object
+      properties:
+        ok:
+          type: boolean
+
+    DataSource:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        type:
+          $ref: "#/components/schemas/DataSourceType"
+        postgresqlConfig:
+          $ref: "#/components/schemas/PostgresqlDataSourceConfig"
+        mysqlConfig:
+          $ref: "#/components/schemas/MysqlDataSourceConfig"
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    DataSourcePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataSource"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    DataSourceTableType:
+      type: string
+      enum:
+        - table
+        - view
+
+    DataSourceColumn:
+      type: object
+      properties:
+        name:
+          type: string
+        dataType:
+          type: string
+        nullable:
+          type: boolean
+
+    DataSourceTable:
+      type: object
+      properties:
+        schemaName:
+          type: string
+        tableName:
+          type: string
+        tableType:
+          $ref: "#/components/schemas/DataSourceTableType"
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataSourceColumn"
+
+    DataSourceTableList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataSourceTable"
 
     CreateDatasetReq:
       type: object

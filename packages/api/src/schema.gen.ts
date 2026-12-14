@@ -24,6 +24,219 @@ export interface ConnectorPage {
   offset?: number;
 }
 
+export type DataSourceType = typeof DataSourceType[keyof typeof DataSourceType];
+
+
+export const DataSourceType = {
+  postgresql: 'postgresql',
+  mysql: 'mysql',
+} as const;
+
+export interface PostgresqlDataSourceConfig {
+  host?: string;
+  port?: number;
+  database?: string;
+  username?: string;
+  passwordConfigured?: boolean;
+  passwordMasked?: string;
+}
+
+export interface CreatePostgresqlDataSourceConfigReq {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  host: string;
+  /**
+     * @minimum 1
+     * @maximum 65535
+     */
+  port?: number;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  database: string;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  username: string;
+  /** @maxLength 512 */
+  password?: string;
+}
+
+export interface UpdatePostgresqlDataSourceConfigReq {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  host?: string;
+  /**
+     * @minimum 1
+     * @maximum 65535
+     */
+  port?: number;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  database?: string;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  username?: string;
+  /** @maxLength 512 */
+  password?: string;
+  clearPassword?: boolean;
+}
+
+export interface MysqlDataSourceConfig {
+  host?: string;
+  port?: number;
+  database?: string;
+  username?: string;
+  passwordConfigured?: boolean;
+  passwordMasked?: string;
+}
+
+export interface CreateMysqlDataSourceConfigReq {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  host: string;
+  /**
+     * @minimum 1
+     * @maximum 65535
+     */
+  port?: number;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  database: string;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  username: string;
+  /** @maxLength 512 */
+  password?: string;
+}
+
+export interface UpdateMysqlDataSourceConfigReq {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  host?: string;
+  /**
+     * @minimum 1
+     * @maximum 65535
+     */
+  port?: number;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  database?: string;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  username?: string;
+  /** @maxLength 512 */
+  password?: string;
+  clearPassword?: boolean;
+}
+
+export interface CreateDataSourceReq {
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  name: string;
+  /** @maxLength 1024 */
+  description?: string;
+  type: DataSourceType;
+  postgresqlConfig?: CreatePostgresqlDataSourceConfigReq;
+  mysqlConfig?: CreateMysqlDataSourceConfigReq;
+}
+
+export interface UpdateDataSourceReq {
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  name?: string;
+  /** @maxLength 1024 */
+  description?: string;
+  type?: DataSourceType;
+  postgresqlConfig?: UpdatePostgresqlDataSourceConfigReq;
+  mysqlConfig?: UpdateMysqlDataSourceConfigReq;
+}
+
+export interface TestDataSourceReq {
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  dataSourceId?: string;
+  useStoredPassword?: boolean;
+  type: DataSourceType;
+  postgresqlConfig?: CreatePostgresqlDataSourceConfigReq;
+  mysqlConfig?: CreateMysqlDataSourceConfigReq;
+}
+
+export interface TestDataSourceResp {
+  ok?: boolean;
+}
+
+export interface DataSource {
+  id?: string;
+  name?: string;
+  description?: string;
+  type?: DataSourceType;
+  postgresqlConfig?: PostgresqlDataSourceConfig;
+  mysqlConfig?: MysqlDataSourceConfig;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface DataSourcePage {
+  items?: DataSource[];
+  total?: number;
+  limit?: number;
+  offset?: number;
+}
+
+export type DataSourceTableType = typeof DataSourceTableType[keyof typeof DataSourceTableType];
+
+
+export const DataSourceTableType = {
+  table: 'table',
+  view: 'view',
+} as const;
+
+export interface DataSourceColumn {
+  name?: string;
+  dataType?: string;
+  nullable?: boolean;
+}
+
+export interface DataSourceTable {
+  schemaName?: string;
+  tableName?: string;
+  tableType?: DataSourceTableType;
+  columns?: DataSourceColumn[];
+}
+
+export interface DataSourceTableList {
+  items?: DataSourceTable[];
+}
+
 export interface CreateDatasetReq {
   /**
      * @minLength 1
@@ -365,6 +578,16 @@ export type LimitParameter = number;
 export type OffsetParameter = number;
 
 export type ListConnectorsParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** @minimum 0 */
+  offset?: OffsetParameter;
+};
+
+export type ListDataSourcesParams = {
   /**
    * @minimum 1
    * @maximum 200

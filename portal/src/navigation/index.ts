@@ -2,6 +2,7 @@ import {
   Database,
   FileCheck,
   FlaskConical,
+  HardDrive,
   Plug,
   Server,
   type LucideIcon,
@@ -12,6 +13,7 @@ export const navKeys = [
   "evaluations",
   "reports",
   "datasets",
+  "dataSources",
   "platforms",
   "connectors",
 ] as const;
@@ -49,10 +51,16 @@ export const primaryNavItems: readonly NavItem[] = [
     section: "foundation",
   },
   {
+    href: "/data-sources",
+    icon: HardDrive,
+    key: "dataSources",
+    section: "foundation",
+  },
+  {
     href: "/platforms",
     icon: Server,
     key: "platforms",
-    section: "foundation",
+    section: "integration",
   },
   {
     href: "/connectors",
