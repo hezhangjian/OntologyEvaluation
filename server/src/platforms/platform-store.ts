@@ -30,7 +30,7 @@ export const platform = sqliteTable(
     updatedAt: text('updated_at').notNull(),
   },
   (table) => [
-    index('idx_platform_updated_at').on(table.updatedAt),
+    index('idx_platform_updated_at_id').on(table.updatedAt, table.id),
     index('idx_platform_connector_id').on(table.connectorId),
   ],
 );
@@ -52,8 +52,8 @@ export function ensurePlatformTable(db: AppDatabase): void {
         (connector_id IS NOT NULL AND config IS NOT NULL)
       )
     );
-    CREATE INDEX IF NOT EXISTS idx_platform_updated_at
-      ON platform (updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_platform_updated_at_id
+      ON platform (updated_at DESC, id DESC);
     CREATE INDEX IF NOT EXISTS idx_platform_connector_id
       ON platform (connector_id);
   `);

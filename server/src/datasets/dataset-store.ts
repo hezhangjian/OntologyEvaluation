@@ -18,7 +18,9 @@ export const dataset = sqliteTable(
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },
-  (table) => [index('idx_dataset_updated_at').on(table.updatedAt)],
+  (table) => [
+    index('idx_dataset_updated_at_id').on(table.updatedAt, table.id),
+  ],
 );
 
 type DatasetRow = typeof dataset.$inferSelect;
@@ -32,8 +34,8 @@ export function ensureDatasetTable(db: AppDatabase): void {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
-    CREATE INDEX IF NOT EXISTS idx_dataset_updated_at
-      ON dataset (updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_dataset_updated_at_id
+      ON dataset (updated_at DESC, id DESC);
   `);
 }
 
