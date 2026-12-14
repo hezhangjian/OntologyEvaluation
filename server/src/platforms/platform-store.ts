@@ -7,20 +7,13 @@ import type {
 } from '@ontology-evaluation/api/types';
 import { count, desc, eq } from 'drizzle-orm';
 import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import {
-  ConnectorConfigValidationError,
-  resolveConnectorConfig,
-  toPublicPlatformConfig,
-} from '../connectors/config-schema.js';
-import { getConnectorDefinition } from '../connectors/registry.js';
 import type { AppDatabase } from '../db/index.js';
-
-export interface StoredPlatform {
-  name: string;
-  description: string;
-  connectorId: string;
-  config: Record<string, string>;
-}
+import {
+  buildCreatedPlatformData,
+  buildUpdatedPlatformData,
+  toPublicPlatform,
+  type StoredPlatform,
+} from './platform-config.js';
 
 export const platforms = sqliteTable('platforms', {
   id: text('id').primaryKey(),
@@ -36,23 +29,6 @@ export function ensurePlatformsTable(db: AppDatabase): void {
       updated_at TEXT NOT NULL
     );
   `);
-}
-
-function toPublicPlatform(id: string, data: StoredPlatform): Platform {
-  const connector = getConnectorDefinition(data.connectorId);
-  const { config, secretState } = toPublicPlatformConfig(
-    connector?.configFields ?? [],
-    data.config,
-  );
-
-  return {
-    id,
-    name: data.name,
-    description: data.description,
-    connectorId: data.connectorId,
-    config,
-    secretState,
-  };
 }
 
 export function getStoredPlatform(
@@ -94,26 +70,8 @@ export function createPlatform(
   db: AppDatabase,
   req: CreatePlatformReq,
 ): Platform {
-  const connectorId = req.connectorId.trim();
-  const connector = getConnectorDefinition(connectorId);
-  if (!connector) {
-    throw new ConnectorConfigValidationError(
-      `Unknown connector '${connectorId}'.`,
-    );
-  }
-
-  const config = resolveConnectorConfig({
-    fields: connector.configFields ?? [],
-    incomingConfig: req.config,
-  });
-
   const id = `plat_${randomBytes(6).toString('hex')}`;
-  const data: StoredPlatform = {
-    name: req.name.trim(),
-    description: (req.description ?? '').trim(),
-    connectorId,
-    config,
-  };
+  const data = buildCreatedPlatformData(req);
 
   db.insert(platforms)
     .values({ id, data, updatedAt: new Date().toISOString() })
@@ -132,29 +90,7 @@ export function updatePlatform(
     return null;
   }
 
-  const connector = getConnectorDefinition(current.data.connectorId);
-  if (!connector) {
-    throw new ConnectorConfigValidationError(
-      `Unknown connector '${current.data.connectorId}'.`,
-    );
-  }
-
-  const nextConfig = resolveConnectorConfig({
-    fields: connector.configFields ?? [],
-    incomingConfig: req.config,
-    existingConfig: current.data.config,
-    clearSecrets: req.clearSecrets,
-  });
-
-  const data: StoredPlatform = {
-    name: req.name !== undefined ? req.name.trim() : current.data.name,
-    description:
-      req.description !== undefined
-        ? req.description.trim()
-        : current.data.description,
-    connectorId: current.data.connectorId,
-    config: nextConfig,
-  };
+  const data = buildUpdatedPlatformData(current.data, req);
 
   db.update(platforms)
     .set({ data, updatedAt: new Date().toISOString() })

@@ -352,40 +352,22 @@ components:
       description: Upstream service request failed.
 
   schemas:
-    ConnectorFieldType:
+    ConnectorId:
       type: string
       enum:
-        - string
-        - url
-        - secret
-
-    ConnectorConfigField:
-      type: object
-      properties:
-        key:
-          type: string
-        label:
-          type: string
-        type:
-          $ref: "#/components/schemas/ConnectorFieldType"
-        required:
-          type: boolean
-        placeholder:
-          type: string
+        - autoontology
+        - dataarts
+        - semantica
 
     Connector:
       type: object
       properties:
         id:
-          type: string
+          $ref: "#/components/schemas/ConnectorId"
         name:
           type: string
         description:
           type: string
-        configFields:
-          type: array
-          items:
-            $ref: "#/components/schemas/ConnectorConfigField"
 
     ConnectorPage:
       type: object
@@ -449,13 +431,123 @@ components:
         offset:
           type: integer
 
-    SecretFieldState:
+    AutoOntologyConfig:
       type: object
       properties:
-        configured:
-          type: boolean
-        masked:
+        baseUrl:
           type: string
+        apiKeyConfigured:
+          type: boolean
+        apiKeyMasked:
+          type: string
+
+    CreateAutoOntologyConfigReq:
+      type: object
+      required:
+        - baseUrl
+      properties:
+        baseUrl:
+          type: string
+          minLength: 1
+          maxLength: 512
+        apiKey:
+          type: string
+          maxLength: 512
+
+    UpdateAutoOntologyConfigReq:
+      type: object
+      properties:
+        baseUrl:
+          type: string
+          minLength: 1
+          maxLength: 512
+        apiKey:
+          type: string
+          maxLength: 512
+        clearApiKey:
+          type: boolean
+
+    DataArtsConfig:
+      type: object
+      properties:
+        endpoint:
+          type: string
+        projectId:
+          type: string
+        workspaceId:
+          type: string
+
+    CreateDataArtsConfigReq:
+      type: object
+      required:
+        - endpoint
+        - projectId
+        - workspaceId
+      properties:
+        endpoint:
+          type: string
+          minLength: 1
+          maxLength: 512
+        projectId:
+          type: string
+          minLength: 1
+          maxLength: 64
+        workspaceId:
+          type: string
+          minLength: 1
+          maxLength: 64
+
+    UpdateDataArtsConfigReq:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          minLength: 1
+          maxLength: 512
+        projectId:
+          type: string
+          minLength: 1
+          maxLength: 64
+        workspaceId:
+          type: string
+          minLength: 1
+          maxLength: 64
+
+    SemanticaConfig:
+      type: object
+      properties:
+        baseUrl:
+          type: string
+        apiKeyConfigured:
+          type: boolean
+        apiKeyMasked:
+          type: string
+
+    CreateSemanticaConfigReq:
+      type: object
+      required:
+        - baseUrl
+      properties:
+        baseUrl:
+          type: string
+          minLength: 1
+          maxLength: 512
+        apiKey:
+          type: string
+          maxLength: 512
+
+    UpdateSemanticaConfigReq:
+      type: object
+      properties:
+        baseUrl:
+          type: string
+          minLength: 1
+          maxLength: 512
+        apiKey:
+          type: string
+          maxLength: 512
+        clearApiKey:
+          type: boolean
 
     CreatePlatformReq:
       type: object
@@ -471,14 +563,13 @@ components:
           type: string
           maxLength: 1024
         connectorId:
-          type: string
-          minLength: 1
-          maxLength: 32
-        config:
-          type: object
-          additionalProperties:
-            type: string
-            maxLength: 512
+          $ref: "#/components/schemas/ConnectorId"
+        autoOntologyConfig:
+          $ref: "#/components/schemas/CreateAutoOntologyConfigReq"
+        dataArtsConfig:
+          $ref: "#/components/schemas/CreateDataArtsConfigReq"
+        semanticaConfig:
+          $ref: "#/components/schemas/CreateSemanticaConfigReq"
 
     UpdatePlatformReq:
       type: object
@@ -490,16 +581,12 @@ components:
         description:
           type: string
           maxLength: 1024
-        config:
-          type: object
-          additionalProperties:
-            type: string
-            maxLength: 512
-        clearSecrets:
-          type: array
-          items:
-            type: string
-            maxLength: 64
+        autoOntologyConfig:
+          $ref: "#/components/schemas/UpdateAutoOntologyConfigReq"
+        dataArtsConfig:
+          $ref: "#/components/schemas/UpdateDataArtsConfigReq"
+        semanticaConfig:
+          $ref: "#/components/schemas/UpdateSemanticaConfigReq"
 
     Platform:
       type: object
@@ -511,15 +598,13 @@ components:
         description:
           type: string
         connectorId:
-          type: string
-        config:
-          type: object
-          additionalProperties:
-            type: string
-        secretState:
-          type: object
-          additionalProperties:
-            $ref: "#/components/schemas/SecretFieldState"
+          $ref: "#/components/schemas/ConnectorId"
+        autoOntologyConfig:
+          $ref: "#/components/schemas/AutoOntologyConfig"
+        dataArtsConfig:
+          $ref: "#/components/schemas/DataArtsConfig"
+        semanticaConfig:
+          $ref: "#/components/schemas/SemanticaConfig"
 
     PlatformPage:
       type: object

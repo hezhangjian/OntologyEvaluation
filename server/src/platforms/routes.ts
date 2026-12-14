@@ -1,9 +1,10 @@
-import type {
-  CreatePlatformReq,
-  UpdatePlatformReq,
+import {
+  ConnectorId,
+  type CreatePlatformReq,
+  type UpdatePlatformReq,
 } from '@ontology-evaluation/api/types';
 import type { FastifyInstance } from 'fastify';
-import { ConnectorConfigValidationError } from '../connectors/config-schema.js';
+import { PlatformConfigValidationError } from './platform-config.js';
 import {
   createPlatform,
   deletePlatform,
@@ -26,9 +27,44 @@ const platformIdentityFields = {
   description: { type: 'string', maxLength: 1024 },
 } as const;
 
-const platformConfigSchema = {
+const baseUrlAndApiKeyFields = {
+  baseUrl: { type: 'string', minLength: 1, maxLength: 512, pattern: '\\S' },
+  apiKey: { type: 'string', maxLength: 512 },
+} as const;
+
+const createUrlApiKeyConfigSchema = {
   type: 'object',
-  additionalProperties: { type: 'string', maxLength: 512 },
+  additionalProperties: false,
+  required: ['baseUrl'],
+  properties: baseUrlAndApiKeyFields,
+} as const;
+
+const updateUrlApiKeyConfigSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    ...baseUrlAndApiKeyFields,
+    clearApiKey: { type: 'boolean' },
+  },
+} as const;
+
+const dataArtsConfigFields = {
+  endpoint: { type: 'string', minLength: 1, maxLength: 512, pattern: '\\S' },
+  projectId: { type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' },
+  workspaceId: { type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' },
+} as const;
+
+const createDataArtsConfigSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['endpoint', 'projectId', 'workspaceId'],
+  properties: dataArtsConfigFields,
+} as const;
+
+const updateDataArtsConfigSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: dataArtsConfigFields,
 } as const;
 
 const createPlatformBodySchema = {
@@ -37,13 +73,10 @@ const createPlatformBodySchema = {
   required: ['name', 'connectorId'],
   properties: {
     ...platformIdentityFields,
-    connectorId: {
-      type: 'string',
-      minLength: 1,
-      maxLength: 32,
-      pattern: '\\S',
-    },
-    config: platformConfigSchema,
+    connectorId: { type: 'string', enum: Object.values(ConnectorId) },
+    autoOntologyConfig: createUrlApiKeyConfigSchema,
+    dataArtsConfig: createDataArtsConfigSchema,
+    semanticaConfig: createUrlApiKeyConfigSchema,
   },
 } as const;
 
@@ -52,12 +85,9 @@ const updatePlatformBodySchema = {
   additionalProperties: false,
   properties: {
     ...platformIdentityFields,
-    config: platformConfigSchema,
-    clearSecrets: {
-      type: 'array',
-      maxItems: 32,
-      items: { type: 'string', minLength: 1, maxLength: 64 },
-    },
+    autoOntologyConfig: updateUrlApiKeyConfigSchema,
+    dataArtsConfig: updateDataArtsConfigSchema,
+    semanticaConfig: updateUrlApiKeyConfigSchema,
   },
 } as const;
 
@@ -90,7 +120,7 @@ export async function registerPlatformRoutes(
       try {
         return reply.code(201).send(createPlatform(app.db, request.body));
       } catch (error) {
-        if (error instanceof ConnectorConfigValidationError) {
+        if (error instanceof PlatformConfigValidationError) {
           return reply.code(400).send({ message: error.message });
         }
         throw error;
@@ -128,7 +158,7 @@ export async function registerPlatformRoutes(
           updated ?? reply.code(404).send({ message: 'Platform not found.' })
         );
       } catch (error) {
-        if (error instanceof ConnectorConfigValidationError) {
+        if (error instanceof PlatformConfigValidationError) {
           return reply.code(400).send({ message: error.message });
         }
         throw error;

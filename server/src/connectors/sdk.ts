@@ -1,3 +1,5 @@
+import type { ConnectorId } from '@ontology-evaluation/api/types';
+
 export class ConnectorNotImplementedError extends Error {
   readonly connectorId: string;
   readonly operation: string;
@@ -12,21 +14,10 @@ export class ConnectorNotImplementedError extends Error {
   }
 }
 
-export type ConnectorConfigFieldType = 'string' | 'url' | 'secret';
-
-export interface ConnectorConfigFieldDefinition {
-  readonly key: string;
-  readonly label: string;
-  readonly type: ConnectorConfigFieldType;
-  readonly required?: boolean;
-  readonly placeholder?: string;
-}
-
 export interface ConnectorDefinition {
-  readonly id: string;
+  readonly id: ConnectorId;
   readonly name: string;
   readonly description: string;
-  readonly configFields?: readonly ConnectorConfigFieldDefinition[];
 }
 
 export function defineConnector(
