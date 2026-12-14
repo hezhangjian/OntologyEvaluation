@@ -6,6 +6,8 @@ info:
 servers:
   - url: http://localhost:15052
 tags:
+  - name: Connector
+    description: Ontology platform connectors.
   - name: Dataset
     description: Evaluation datasets.
   - name: Platform
@@ -14,6 +16,45 @@ tags:
     description: System settings.
 
 paths:
+  /api/v1/connectors:
+    get:
+      tags:
+        - Connector
+      operationId: listConnectors
+      summary: List Connectors
+      description: Lists Connectors with pagination.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated Connectors.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/connectors/{connectorId}:
+    parameters:
+      - $ref: "#/components/parameters/ConnectorId"
+    get:
+      tags:
+        - Connector
+      operationId: getConnector
+      summary: Get a Connector
+      description: Gets a Connector.
+      responses:
+        "200":
+          description: Connector.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connector"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/datasets:
     get:
       tags:
@@ -280,6 +321,13 @@ components:
         type: integer
         minimum: 0
         default: 0
+    ConnectorId:
+      name: connectorId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
     DatasetId:
       name: datasetId
       in: path
@@ -304,6 +352,30 @@ components:
       description: Upstream service request failed.
 
   schemas:
+    Connector:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+
+    ConnectorPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Connector"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
     CreateDatasetReq:
       type: object
       required:

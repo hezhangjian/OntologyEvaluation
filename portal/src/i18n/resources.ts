@@ -3,6 +3,14 @@ export type LocaleResource<T> = {
 };
 
 export const enUS = {
+  connectors: {
+    count: "{{count}} connectors",
+    empty: "No connectors available.",
+    loadError: "Failed to load connectors. Please ensure the server is running.",
+    loading: "Loading connectors...",
+    noDescription: "No description",
+    retry: "Retry",
+  },
   datasets: {
     cancel: "Cancel",
     count: "{{count}} datasets",
@@ -38,6 +46,7 @@ export const enUS = {
     zhCNShort: "中文",
   },
   nav: {
+    connectors: "Connectors",
     datasets: "Datasets",
     evaluations: "Evaluations",
     platforms: "Platforms",
@@ -131,6 +140,14 @@ export const enUS = {
 } as const;
 
 export const zhCN: LocaleResource<typeof enUS> = {
+  connectors: {
+    count: "共 {{count}} 个连接器",
+    empty: "暂无可用连接器",
+    loadError: "加载连接器列表失败，请确认后端服务已启动。",
+    loading: "正在加载连接器...",
+    noDescription: "暂无描述",
+    retry: "重试",
+  },
   datasets: {
     cancel: "取消",
     count: "共 {{count}} 个数据集",
@@ -166,6 +183,7 @@ export const zhCN: LocaleResource<typeof enUS> = {
     zhCNShort: "中文",
   },
   nav: {
+    connectors: "连接器",
     datasets: "数据集",
     evaluations: "评测",
     platforms: "平台",
