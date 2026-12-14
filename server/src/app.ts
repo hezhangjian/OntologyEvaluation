@@ -1,15 +1,8 @@
-import fastifyMultipart, { type Multipart } from '@fastify/multipart';
+import fastifyMultipart from '@fastify/multipart';
 import Fastify, {
   type FastifyInstance,
   type FastifyServerOptions,
 } from 'fastify';
-
-declare module 'fastify' {
-  interface FastifyRequest {
-    isMultipart: () => boolean;
-    parts: () => AsyncIterableIterator<Multipart>;
-  }
-}
 import { registerConnectorRoutes } from './connectors/routes.js';
 import { registerDatasetRoutes } from './datasets/routes.js';
 import { MAX_DOCUMENT_SIZE_BYTES } from './datasets/storage.js';

@@ -4,3 +4,7 @@ packages:
   - packages/*
 allowBuilds:
   esbuild: true
+packageExtensions:
+  "@fastify/multipart":
+    peerDependencies:
+      fastify: "^5.0.0"
