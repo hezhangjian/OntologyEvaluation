@@ -26,7 +26,6 @@ This repository is a pnpm monorepo organized into:
   - Wall-clock time of day: `*_time_of_day` (`HH:MM:SS`) paired with an explicit IANA `timezone` column.
 - Store all `*_at` instants in UTC at millisecond precision; in SQLite, use fixed-width UTC ISO-8601 strings (`YYYY-MM-DDTHH:mm:ss.sssZ`, i.e., `new Date().toISOString()`) so string comparison and B-Tree index order strictly match chronological order.
 - Prefix non-unique secondary indexes with `idx_` and unique indexes with `uni_`, followed by the singular table name and indexed column names in key order (`idx_<table_name>_<col1>[_<col2>...]`, `uni_<table_name>_<col1>[_<col2>...]`) so index names remain globally unique across schemas and database engines.
-- Always end `ORDER BY` in paginated queries with a unique tie-breaker column and explicit direction on each column (e.g., `ORDER BY updated_at DESC, id DESC`).
 
 ## Git Commits
 
