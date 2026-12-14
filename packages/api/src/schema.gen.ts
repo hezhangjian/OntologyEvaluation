@@ -48,6 +48,8 @@ export interface Dataset {
   id?: string;
   name?: string;
   description?: string;
+  documentCount?: number;
+  qaPairCount?: number;
 }
 
 export interface DatasetPage {
@@ -55,6 +57,77 @@ export interface DatasetPage {
   total?: number;
   limit?: number;
   offset?: number;
+}
+
+export interface DatasetDocument {
+  id?: string;
+  datasetId?: string;
+  fileName?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  sha256?: string;
+  createdAt?: string;
+}
+
+export interface DatasetDocumentPage {
+  items?: DatasetDocument[];
+  total?: number;
+  limit?: number;
+  offset?: number;
+}
+
+export type DatasetQaPairImportMode = typeof DatasetQaPairImportMode[keyof typeof DatasetQaPairImportMode];
+
+
+export const DatasetQaPairImportMode = {
+  append: 'append',
+  replace: 'replace',
+} as const;
+
+export interface CreateDatasetQaPairReq {
+  /**
+     * @minLength 1
+     * @maxLength 4096
+     */
+  question: string;
+  /**
+     * @minLength 1
+     * @maxLength 8192
+     */
+  answer: string;
+}
+
+export interface UpdateDatasetQaPairReq {
+  /**
+     * @minLength 1
+     * @maxLength 4096
+     */
+  question?: string;
+  /**
+     * @minLength 1
+     * @maxLength 8192
+     */
+  answer?: string;
+}
+
+export interface DatasetQaPair {
+  id?: string;
+  datasetId?: string;
+  question?: string;
+  answer?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface DatasetQaPairPage {
+  items?: DatasetQaPair[];
+  total?: number;
+  limit?: number;
+  offset?: number;
+}
+
+export interface ImportDatasetQaPairsResp {
+  importedCount?: number;
 }
 
 export interface AutoOntologyConfig {
@@ -278,6 +351,11 @@ export type BadRequestResponse = void;
 export type NotFoundResponse = void;
 
 /**
+ * Resource conflict.
+ */
+export type ConflictResponse = void;
+
+/**
  * Upstream service request failed.
  */
 export type BadGatewayResponse = void;
@@ -304,6 +382,35 @@ export type ListDatasetsParams = {
   limit?: LimitParameter;
   /** @minimum 0 */
   offset?: OffsetParameter;
+};
+
+export type ListDatasetDocumentsParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** @minimum 0 */
+  offset?: OffsetParameter;
+};
+
+export type UploadDatasetDocumentBody = {
+  file: Blob | File;
+};
+
+export type ListDatasetQaPairsParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** @minimum 0 */
+  offset?: OffsetParameter;
+};
+
+export type ImportDatasetQaPairsBody = {
+  file: Blob | File;
+  mode?: DatasetQaPairImportMode;
 };
 
 export type ListPlatformsParams = {

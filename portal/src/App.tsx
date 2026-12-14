@@ -1,21 +1,27 @@
 import { useTranslation } from "react-i18next";
 import { matchPath, Route, Routes, useLocation } from "react-router";
 import { AppHeader } from "@/components/app-header/AppHeader";
+import {
+  BreadcrumbProvider,
+  useOverrideBreadcrumbs,
+} from "@/components/app-header/BreadcrumbContext";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { findActiveNavItem } from "@/navigation";
 import { ConnectorsPage } from "@/pages/connectors/ConnectorsPage";
+import { DatasetDetailPage } from "@/pages/datasets/DatasetDetailPage";
 import { DatasetsPage } from "@/pages/datasets/DatasetsPage";
 import { PlatformsPage } from "@/pages/platforms/PlatformsPage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import "./App.css";
 
-function App() {
+function AppShell() {
   const { pathname } = useLocation();
   const { t } = useTranslation();
+  const overrideBreadcrumbs = useOverrideBreadcrumbs();
   const activeItem = findActiveNavItem(pathname);
   const isSettingsPage =
     matchPath({ end: false, path: "/settings" }, pathname) !== null;
-  const breadcrumbs = activeItem
+  const defaultBreadcrumbs = activeItem
     ? [{ label: t(`nav.${activeItem.key}`) }]
     : isSettingsPage
       ? [{ label: t("settings.title") }]
@@ -27,13 +33,17 @@ function App() {
     <div className="app-shell">
       <Sidebar />
       <div className="app-workspace">
-        <AppHeader breadcrumbs={breadcrumbs} />
+        <AppHeader breadcrumbs={overrideBreadcrumbs ?? defaultBreadcrumbs} />
         <main className="app-content">
           <Routes>
             <Route element={null} path="/" />
             <Route element={null} path="/evaluations/*" />
             <Route element={null} path="/reports/*" />
-            <Route element={<DatasetsPage />} path="/datasets/*" />
+            <Route element={<DatasetsPage />} path="/datasets" />
+            <Route
+              element={<DatasetDetailPage />}
+              path="/datasets/:datasetId"
+            />
             <Route element={<ConnectorsPage />} path="/connectors/*" />
             <Route element={<PlatformsPage />} path="/platforms/*" />
             <Route element={<SettingsPage />} path="/settings/*" />
@@ -42,6 +52,14 @@ function App() {
         </main>
       </div>
     </div>
+  );
+}
+
+function App() {
+  return (
+    <BreadcrumbProvider>
+      <AppShell />
+    </BreadcrumbProvider>
   );
 }
 
