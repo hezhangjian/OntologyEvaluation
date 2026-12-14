@@ -1,42 +1,82 @@
 import { randomBytes } from 'node:crypto';
 import type {
+  ConnectorId,
   CreatePlatformReq,
   Platform,
   PlatformPage,
   UpdatePlatformReq,
 } from '@ontology-evaluation/api/types';
 import { count, desc, eq } from 'drizzle-orm';
-import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type { AppDatabase } from '../db/index.js';
 import {
-  buildCreatedPlatformData,
-  buildUpdatedPlatformData,
+  buildCreatedConnectorBinding,
+  buildUpdatedConnectorBinding,
+  resolveStoredConnectorBinding,
   toPublicPlatform,
+  type StoredConnectorConfig,
   type StoredPlatform,
 } from './platform-config.js';
 
-export const platforms = sqliteTable('platforms', {
-  id: text('id').primaryKey(),
-  data: text('data', { mode: 'json' }).$type<StoredPlatform>().notNull(),
-  updatedAt: text('updated_at').notNull(),
-});
+export const platforms = sqliteTable(
+  'platforms',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    connectorId: text('connector_id').$type<ConnectorId>(),
+    config: text('config', { mode: 'json' }).$type<StoredConnectorConfig>(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_platforms_updated_at').on(table.updatedAt),
+    index('idx_platforms_connector_id').on(table.connectorId),
+  ],
+);
+
+type PlatformRow = typeof platforms.$inferSelect;
 
 export function ensurePlatformsTable(db: AppDatabase): void {
   db.$client.exec(`
     CREATE TABLE IF NOT EXISTS platforms (
       id TEXT PRIMARY KEY,
-      data TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      connector_id TEXT,
+      config TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      CHECK (
+        (connector_id IS NULL AND config IS NULL) OR
+        (connector_id IS NOT NULL AND config IS NOT NULL)
+      )
     );
+    CREATE INDEX IF NOT EXISTS idx_platforms_updated_at
+      ON platforms (updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_platforms_connector_id
+      ON platforms (connector_id);
   `);
+}
+
+function toStoredPlatform(row: PlatformRow): StoredPlatform {
+  const binding = resolveStoredConnectorBinding(row.connectorId, row.config);
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    ...binding,
+  };
 }
 
 export function getStoredPlatform(
   db: AppDatabase,
   id: string,
-): { id: string; data: StoredPlatform } | null {
+): StoredPlatform | null {
   const row = db.select().from(platforms).where(eq(platforms.id, id)).get();
-  return row ? { id: row.id, data: row.data } : null;
+  return row ? toStoredPlatform(row) : null;
 }
 
 export function listPlatforms(
@@ -48,13 +88,13 @@ export function listPlatforms(
   const rows = db
     .select()
     .from(platforms)
-    .orderBy(desc(platforms.updatedAt))
+    .orderBy(desc(platforms.updatedAt), desc(platforms.id))
     .limit(limit)
     .offset(offset)
     .all();
 
   return {
-    items: rows.map((row) => toPublicPlatform(row.id, row.data)),
+    items: rows.map((row) => toPublicPlatform(toStoredPlatform(row))),
     total: totalRow?.total ?? 0,
     limit,
     offset,
@@ -63,7 +103,7 @@ export function listPlatforms(
 
 export function getPlatform(db: AppDatabase, id: string): Platform | null {
   const stored = getStoredPlatform(db, id);
-  return stored ? toPublicPlatform(stored.id, stored.data) : null;
+  return stored ? toPublicPlatform(stored) : null;
 }
 
 export function createPlatform(
@@ -71,13 +111,24 @@ export function createPlatform(
   req: CreatePlatformReq,
 ): Platform {
   const id = `plat_${randomBytes(6).toString('hex')}`;
-  const data = buildCreatedPlatformData(req);
+  const name = req.name.trim();
+  const description = (req.description ?? '').trim();
+  const binding = buildCreatedConnectorBinding(req);
+  const now = new Date().toISOString();
 
   db.insert(platforms)
-    .values({ id, data, updatedAt: new Date().toISOString() })
+    .values({
+      id,
+      name,
+      description,
+      connectorId: binding.connectorId,
+      config: binding.config,
+      createdAt: now,
+      updatedAt: now,
+    })
     .run();
 
-  return toPublicPlatform(id, data);
+  return toPublicPlatform({ id, name, description, ...binding });
 }
 
 export function updatePlatform(
@@ -85,19 +136,34 @@ export function updatePlatform(
   id: string,
   req: UpdatePlatformReq,
 ): Platform | null {
-  const current = getStoredPlatform(db, id);
-  if (!current) {
-    return null;
-  }
+  return db.transaction((tx) => {
+    const row = tx.select().from(platforms).where(eq(platforms.id, id)).get();
+    if (!row) {
+      return null;
+    }
 
-  const data = buildUpdatedPlatformData(current.data, req);
+    const current = toStoredPlatform(row);
+    const name = req.name !== undefined ? req.name.trim() : current.name;
+    const description =
+      req.description !== undefined
+        ? req.description.trim()
+        : current.description;
+    const binding = buildUpdatedConnectorBinding(current, req);
+    const updatedAt = new Date().toISOString();
 
-  db.update(platforms)
-    .set({ data, updatedAt: new Date().toISOString() })
-    .where(eq(platforms.id, id))
-    .run();
+    tx.update(platforms)
+      .set({
+        name,
+        description,
+        connectorId: binding.connectorId,
+        config: binding.config,
+        updatedAt,
+      })
+      .where(eq(platforms.id, id))
+      .run();
 
-  return toPublicPlatform(id, data);
+    return toPublicPlatform({ id, name, description, ...binding });
+  });
 }
 
 export function deletePlatform(db: AppDatabase, id: string): boolean {

@@ -6,28 +6,43 @@ import type {
   UpdateDatasetReq,
 } from '@ontology-evaluation/api/types';
 import { count, desc, eq } from 'drizzle-orm';
-import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type { AppDatabase } from '../db/index.js';
 
-interface StoredDataset {
-  name: string;
-  description: string;
-}
+export const datasets = sqliteTable(
+  'datasets',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [index('idx_datasets_updated_at').on(table.updatedAt)],
+);
 
-export const datasets = sqliteTable('datasets', {
-  id: text('id').primaryKey(),
-  data: text('data', { mode: 'json' }).$type<StoredDataset>().notNull(),
-  updatedAt: text('updated_at').notNull(),
-});
+type DatasetRow = typeof datasets.$inferSelect;
 
 export function ensureDatasetsTable(db: AppDatabase): void {
   db.$client.exec(`
     CREATE TABLE IF NOT EXISTS datasets (
       id TEXT PRIMARY KEY,
-      data TEXT NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    CREATE INDEX IF NOT EXISTS idx_datasets_updated_at
+      ON datasets (updated_at DESC);
   `);
+}
+
+function toPublicDataset(row: DatasetRow): Dataset {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+  };
 }
 
 export function listDatasets(
@@ -39,13 +54,13 @@ export function listDatasets(
   const rows = db
     .select()
     .from(datasets)
-    .orderBy(desc(datasets.updatedAt))
+    .orderBy(desc(datasets.updatedAt), desc(datasets.id))
     .limit(limit)
     .offset(offset)
     .all();
 
   return {
-    items: rows.map((row) => ({ id: row.id, ...row.data })),
+    items: rows.map(toPublicDataset),
     total: totalRow?.total ?? 0,
     limit,
     offset,
@@ -54,7 +69,7 @@ export function listDatasets(
 
 export function getDataset(db: AppDatabase, id: string): Dataset | null {
   const row = db.select().from(datasets).where(eq(datasets.id, id)).get();
-  return row ? { id: row.id, ...row.data } : null;
+  return row ? toPublicDataset(row) : null;
 }
 
 export function createDataset(
@@ -62,16 +77,21 @@ export function createDataset(
   req: CreateDatasetReq,
 ): Dataset {
   const id = `ds_${randomBytes(6).toString('hex')}`;
-  const data: StoredDataset = {
-    name: req.name.trim(),
-    description: (req.description ?? '').trim(),
-  };
+  const name = req.name.trim();
+  const description = (req.description ?? '').trim();
+  const now = new Date().toISOString();
 
   db.insert(datasets)
-    .values({ id, data, updatedAt: new Date().toISOString() })
+    .values({
+      id,
+      name,
+      description,
+      createdAt: now,
+      updatedAt: now,
+    })
     .run();
 
-  return { id, ...data };
+  return { id, name, description };
 }
 
 export function updateDataset(
@@ -79,25 +99,24 @@ export function updateDataset(
   id: string,
   req: UpdateDatasetReq,
 ): Dataset | null {
-  const current = getDataset(db, id);
-  if (!current) {
-    return null;
+  const updates: Partial<typeof datasets.$inferInsert> = {
+    updatedAt: new Date().toISOString(),
+  };
+  if (req.name !== undefined) {
+    updates.name = req.name.trim();
+  }
+  if (req.description !== undefined) {
+    updates.description = req.description.trim();
   }
 
-  const data: StoredDataset = {
-    name: req.name !== undefined ? req.name.trim() : (current.name ?? ''),
-    description:
-      req.description !== undefined
-        ? req.description.trim()
-        : (current.description ?? ''),
-  };
-
-  db.update(datasets)
-    .set({ data, updatedAt: new Date().toISOString() })
+  const row = db
+    .update(datasets)
+    .set(updates)
     .where(eq(datasets.id, id))
-    .run();
+    .returning()
+    .get();
 
-  return { id, ...data };
+  return row ? toPublicDataset(row) : null;
 }
 
 export function deleteDataset(db: AppDatabase, id: string): boolean {
