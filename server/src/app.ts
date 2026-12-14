@@ -4,6 +4,8 @@ import Fastify, {
   type FastifyServerOptions,
 } from 'fastify';
 import { registerConnectorRoutes } from './connectors/routes.js';
+import type { DataSourceInspector } from './data-sources/data-source-inspector.js';
+import { registerDataSourceRoutes } from './data-sources/routes.js';
 import { registerDatasetRoutes } from './datasets/routes.js';
 import { MAX_DOCUMENT_SIZE_BYTES } from './datasets/storage.js';
 import { openDatabase, openStorage, resolveDatabasePath } from './db/index.js';
@@ -14,6 +16,7 @@ export interface BuildAppOptions {
   dbPath?: string;
   storageDir?: string;
   logger?: FastifyServerOptions['logger'];
+  dataSourceInspector?: DataSourceInspector;
 }
 
 export async function buildApp(
@@ -44,6 +47,9 @@ export async function buildApp(
 
   await app.register(registerSettingsRoutes);
   await app.register(registerConnectorRoutes);
+  await app.register(registerDataSourceRoutes, {
+    inspector: options.dataSourceInspector,
+  });
   await app.register(registerPlatformRoutes);
   await app.register(registerDatasetRoutes);
 

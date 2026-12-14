@@ -5,9 +5,13 @@
 import type {
   Connector,
   ConnectorPage,
+  CreateDataSourceReq,
   CreateDatasetQaPairReq,
   CreateDatasetReq,
   CreatePlatformReq,
+  DataSource,
+  DataSourcePage,
+  DataSourceTableList,
   Dataset,
   DatasetDocument,
   DatasetDocumentPage,
@@ -17,6 +21,7 @@ import type {
   ImportDatasetQaPairsBody,
   ImportDatasetQaPairsResp,
   ListConnectorsParams,
+  ListDataSourcesParams,
   ListDatasetDocumentsParams,
   ListDatasetQaPairsParams,
   ListDatasetsParams,
@@ -26,6 +31,9 @@ import type {
   LlmSettings,
   Platform,
   PlatformPage,
+  TestDataSourceReq,
+  TestDataSourceResp,
+  UpdateDataSourceReq,
   UpdateDatasetQaPairReq,
   UpdateDatasetReq,
   UpdateLlmSettingsReq,
@@ -107,6 +115,183 @@ export const getGetConnectorUrl = (connectorId: string,) => {
 export const getConnector = async (connectorId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Connector> => {
 
   return apiFetch<Connector>(getGetConnectorUrl(connectorId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getListDataSourcesUrl = (params?: ListDataSourcesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/data-sources?${stringifiedParams}` : `/api/v1/data-sources`
+}
+
+/**
+ * Lists DataSources with pagination.
+ * @summary List DataSources
+ */
+export const listDataSources = async (params?: ListDataSourcesParams, options?: Parameters<typeof apiFetch>[1]): Promise<DataSourcePage> => {
+
+  return apiFetch<DataSourcePage>(getListDataSourcesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getCreateDataSourceUrl = () => {
+
+
+
+
+  return `/api/v1/data-sources`
+}
+
+/**
+ * Creates a DataSource.
+ * @summary Create a DataSource
+ */
+export const createDataSource = async (createDataSourceReq: CreateDataSourceReq, options?: Parameters<typeof apiFetch>[1]): Promise<DataSource> => {
+
+  return apiFetch<DataSource>(getCreateDataSourceUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createDataSourceReq, options?.headers)
+  }
+);}
+
+
+
+export const getTestDataSourceConnectionUrl = () => {
+
+
+
+
+  return `/api/v1/data-sources/test`
+}
+
+/**
+ * Tests connectivity for the given DataSource configuration.
+ * @summary Test a DataSource Connection
+ */
+export const testDataSourceConnection = async (testDataSourceReq: TestDataSourceReq, options?: Parameters<typeof apiFetch>[1]): Promise<TestDataSourceResp> => {
+
+  return apiFetch<TestDataSourceResp>(getTestDataSourceConnectionUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', testDataSourceReq, options?.headers)
+  }
+);}
+
+
+
+export const getGetDataSourceUrl = (dataSourceId: string,) => {
+
+
+
+
+  return `/api/v1/data-sources/${dataSourceId}`
+}
+
+/**
+ * Gets a DataSource.
+ * @summary Get a DataSource
+ */
+export const getDataSource = async (dataSourceId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DataSource> => {
+
+  return apiFetch<DataSource>(getGetDataSourceUrl(dataSourceId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getUpdateDataSourceUrl = (dataSourceId: string,) => {
+
+
+
+
+  return `/api/v1/data-sources/${dataSourceId}`
+}
+
+/**
+ * Updates a DataSource.
+ * @summary Update a DataSource
+ */
+export const updateDataSource = async (dataSourceId: string,
+    updateDataSourceReq: UpdateDataSourceReq, options?: Parameters<typeof apiFetch>[1]): Promise<DataSource> => {
+
+  return apiFetch<DataSource>(getUpdateDataSourceUrl(dataSourceId),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateDataSourceReq, options?.headers)
+  }
+);}
+
+
+
+export const getDeleteDataSourceUrl = (dataSourceId: string,) => {
+
+
+
+
+  return `/api/v1/data-sources/${dataSourceId}`
+}
+
+/**
+ * Deletes a DataSource.
+ * @summary Delete a DataSource
+ */
+export const deleteDataSource = async (dataSourceId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteDataSourceUrl(dataSourceId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getListDataSourceTablesUrl = (dataSourceId: string,) => {
+
+
+
+
+  return `/api/v1/data-sources/${dataSourceId}/tables`
+}
+
+/**
+ * Lists tables and columns discovered from a DataSource.
+ * @summary List DataSource Tables
+ */
+export const listDataSourceTables = async (dataSourceId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DataSourceTableList> => {
+
+  return apiFetch<DataSourceTableList>(getListDataSourceTablesUrl(dataSourceId),
   {
     ...options,
     method: 'GET'

@@ -8,6 +8,7 @@ import {
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { findActiveNavItem } from "@/navigation";
 import { ConnectorsPage } from "@/pages/connectors/ConnectorsPage";
+import { DataSourcesPage } from "@/pages/data-sources/DataSourcesPage";
 import { DatasetDetailPage } from "@/pages/datasets/DatasetDetailPage";
 import { DatasetsPage } from "@/pages/datasets/DatasetsPage";
 import { PlatformsPage } from "@/pages/platforms/PlatformsPage";
@@ -44,6 +45,7 @@ function AppShell() {
               element={<DatasetDetailPage />}
               path="/datasets/:datasetId"
             />
+            <Route element={<DataSourcesPage />} path="/data-sources/*" />
             <Route element={<ConnectorsPage />} path="/connectors/*" />
             <Route element={<PlatformsPage />} path="/platforms/*" />
             <Route element={<SettingsPage />} path="/settings/*" />
