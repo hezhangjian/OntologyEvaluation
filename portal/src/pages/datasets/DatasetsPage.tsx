@@ -1,44 +1,33 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import {
-  ApiError,
   createDataset,
   deleteDataset,
   listDatasets,
   updateDataset,
 } from "@ontology-evaluation/api/client";
 import type { Dataset } from "@ontology-evaluation/api/types";
-import { Database, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Database, Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router";
+import { DatasetFormModal, type DatasetFormValues } from "./DatasetFormModal";
+import { extractDatasetApiError } from "./dataset-utils";
 import "./DatasetsPage.css";
 
-interface DatasetDraft {
+interface DatasetDraftTarget {
   id?: string;
-  name: string;
-  description: string;
-}
-
-function extractErrorMessage(error: unknown, fallback: string): string {
-  if (
-    error instanceof ApiError &&
-    error.data &&
-    typeof error.data === "object" &&
-    "message" in error.data &&
-    typeof error.data.message === "string"
-  ) {
-    return error.data.message;
-  }
-  return fallback;
+  values: DatasetFormValues;
 }
 
 export function DatasetsPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [items, setItems] = useState<Dataset[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [draft, setDraft] = useState<DatasetDraft | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [draftTarget, setDraftTarget] = useState<DatasetDraftTarget | null>(
+    null,
+  );
 
   const loadDatasets = useCallback(async () => {
     setLoading(true);
@@ -49,7 +38,7 @@ export function DatasetsPage() {
       setItems(nextItems);
       setTotal(page.total ?? nextItems.length);
     } catch (err) {
-      setError(extractErrorMessage(err, t("datasets.loadError")));
+      setError(extractDatasetApiError(err, t("datasets.loadError")));
     } finally {
       setLoading(false);
     }
@@ -60,54 +49,40 @@ export function DatasetsPage() {
   }, [loadDatasets]);
 
   const openCreate = () => {
-    setFormError(null);
-    setDraft({ name: "", description: "" });
-  };
-
-  const openEdit = (dataset: Dataset) => {
-    setFormError(null);
-    setDraft({
-      id: dataset.id,
-      name: dataset.name ?? "",
-      description: dataset.description ?? "",
+    setDraftTarget({
+      values: { name: "", description: "" },
     });
   };
 
-  const closeModal = () => {
-    if (!saving) {
-      setDraft(null);
-      setFormError(null);
-    }
+  const openEdit = (dataset: Dataset) => {
+    setDraftTarget({
+      id: dataset.id,
+      values: {
+        name: dataset.name ?? "",
+        description: dataset.description ?? "",
+      },
+    });
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!draft) {
+  const handleSave = async (values: DatasetFormValues) => {
+    if (!draftTarget) {
       return;
     }
 
-    const name = draft.name.trim();
-    if (!name) {
-      setFormError(t("datasets.nameRequired"));
-      return;
-    }
-
-    setSaving(true);
-    setFormError(null);
-    try {
-      const description = draft.description.trim();
-      if (draft.id) {
-        await updateDataset(draft.id, { name, description });
-      } else {
-        await createDataset({ name, description });
-      }
-      setDraft(null);
+    if (draftTarget.id) {
+      await updateDataset(draftTarget.id, values);
+      setDraftTarget(null);
       await loadDatasets();
-    } catch (err) {
-      setFormError(extractErrorMessage(err, t("datasets.saveError")));
-    } finally {
-      setSaving(false);
+      return;
     }
+
+    const created = await createDataset(values);
+    setDraftTarget(null);
+    if (created.id) {
+      navigate(`/datasets/${created.id}`);
+      return;
+    }
+    await loadDatasets();
   };
 
   const handleDelete = async (dataset: Dataset) => {
@@ -125,7 +100,23 @@ export function DatasetsPage() {
       await deleteDataset(dataset.id);
       await loadDatasets();
     } catch (err) {
-      setError(extractErrorMessage(err, t("datasets.deleteError")));
+      setError(extractDatasetApiError(err, t("datasets.deleteError")));
+    }
+  };
+
+  const handleCardKeyDown = (
+    event: KeyboardEvent<HTMLLIElement>,
+    datasetId?: string,
+  ) => {
+    if (!datasetId) {
+      return;
+    }
+    if (event.target !== event.currentTarget) {
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      navigate(`/datasets/${datasetId}`);
     }
   };
 
@@ -175,7 +166,18 @@ export function DatasetsPage() {
       ) : (
         <ul className="datasets-grid">
           {items.map((dataset) => (
-            <li className="dataset-card" key={dataset.id}>
+            <li
+              className="dataset-card is-clickable"
+              key={dataset.id}
+              onClick={() => {
+                if (dataset.id) {
+                  navigate(`/datasets/${dataset.id}`);
+                }
+              }}
+              onKeyDown={(event) => handleCardKeyDown(event, dataset.id)}
+              role="link"
+              tabIndex={0}
+            >
               <div className="dataset-card-header">
                 <div className="dataset-card-identity">
                   <span className="dataset-card-icon">
@@ -185,7 +187,10 @@ export function DatasetsPage() {
                     {dataset.name}
                   </span>
                 </div>
-                <div className="dataset-card-actions">
+                <div
+                  className="dataset-card-actions"
+                  onClick={(event) => event.stopPropagation()}
+                >
                   <button
                     aria-label={t("datasets.editAction")}
                     className="datasets-icon-btn"
@@ -216,99 +221,27 @@ export function DatasetsPage() {
               >
                 {dataset.description || t("datasets.noDescription")}
               </p>
+
+              <div className="dataset-card-footer">
+                <span>
+                  {t("datasets.summaryCounts", {
+                    documentCount: dataset.documentCount ?? 0,
+                    qaPairCount: dataset.qaPairCount ?? 0,
+                  })}
+                </span>
+              </div>
             </li>
           ))}
         </ul>
       )}
 
-      {draft && (
-        <div
-          className="datasets-modal-backdrop"
-          onClick={closeModal}
-          role="presentation"
-        >
-          <div
-            aria-modal="true"
-            className="datasets-modal"
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-          >
-            <div className="datasets-modal-header">
-              <h2 className="datasets-modal-title">
-                {draft.id ? t("datasets.editTitle") : t("datasets.createTitle")}
-              </h2>
-              <button
-                aria-label={t("datasets.cancel")}
-                className="datasets-icon-btn"
-                disabled={saving}
-                onClick={closeModal}
-                type="button"
-              >
-                <X aria-hidden="true" size={16} />
-              </button>
-            </div>
-
-            <form className="datasets-form" onSubmit={handleSubmit}>
-              {formError && (
-                <div className="datasets-error" role="alert">
-                  <span>{formError}</span>
-                </div>
-              )}
-
-              <label className="datasets-field">
-                <span className="datasets-label">
-                  {t("datasets.nameLabel")}
-                </span>
-                <input
-                  autoFocus
-                  className="datasets-input"
-                  disabled={saving}
-                  maxLength={32}
-                  onChange={(event) =>
-                    setDraft({ ...draft, name: event.target.value })
-                  }
-                  placeholder={t("datasets.namePlaceholder")}
-                  required
-                  value={draft.name}
-                />
-              </label>
-
-              <label className="datasets-field">
-                <span className="datasets-label">
-                  {t("datasets.descriptionLabel")}
-                </span>
-                <textarea
-                  className="datasets-textarea"
-                  disabled={saving}
-                  maxLength={1024}
-                  onChange={(event) =>
-                    setDraft({ ...draft, description: event.target.value })
-                  }
-                  placeholder={t("datasets.descriptionPlaceholder")}
-                  value={draft.description}
-                />
-              </label>
-
-              <div className="datasets-modal-actions">
-                <button
-                  className="datasets-btn datasets-btn-secondary"
-                  disabled={saving}
-                  onClick={closeModal}
-                  type="button"
-                >
-                  {t("datasets.cancel")}
-                </button>
-                <button
-                  className="datasets-btn datasets-btn-primary"
-                  disabled={saving}
-                  type="submit"
-                >
-                  {saving ? t("datasets.saving") : t("datasets.save")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {draftTarget && (
+        <DatasetFormModal
+          initialValues={draftTarget.values}
+          isEdit={Boolean(draftTarget.id)}
+          onClose={() => setDraftTarget(null)}
+          onSave={handleSave}
+        />
       )}
     </div>
   );

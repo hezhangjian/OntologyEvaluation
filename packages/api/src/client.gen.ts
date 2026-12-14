@@ -5,11 +5,20 @@
 import type {
   Connector,
   ConnectorPage,
+  CreateDatasetQaPairReq,
   CreateDatasetReq,
   CreatePlatformReq,
   Dataset,
+  DatasetDocument,
+  DatasetDocumentPage,
   DatasetPage,
+  DatasetQaPair,
+  DatasetQaPairPage,
+  ImportDatasetQaPairsBody,
+  ImportDatasetQaPairsResp,
   ListConnectorsParams,
+  ListDatasetDocumentsParams,
+  ListDatasetQaPairsParams,
   ListDatasetsParams,
   ListLlmModelsReq,
   ListPlatformsParams,
@@ -17,9 +26,11 @@ import type {
   LlmSettings,
   Platform,
   PlatformPage,
+  UpdateDatasetQaPairReq,
   UpdateDatasetReq,
   UpdateLlmSettingsReq,
-  UpdatePlatformReq
+  UpdatePlatformReq,
+  UploadDatasetDocumentBody
 } from './schema.gen';
 
 import { apiFetch } from './fetcher';
@@ -225,6 +236,318 @@ export const getDeleteDatasetUrl = (datasetId: string,) => {
 export const deleteDataset = async (datasetId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
 
   return apiFetch<void>(getDeleteDatasetUrl(datasetId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getListDatasetDocumentsUrl = (datasetId: string,
+    params?: ListDatasetDocumentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/datasets/${datasetId}/documents?${stringifiedParams}` : `/api/v1/datasets/${datasetId}/documents`
+}
+
+/**
+ * Lists Dataset Documents with pagination.
+ * @summary List Dataset Documents
+ */
+export const listDatasetDocuments = async (datasetId: string,
+    params?: ListDatasetDocumentsParams, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetDocumentPage> => {
+
+  return apiFetch<DatasetDocumentPage>(getListDatasetDocumentsUrl(datasetId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getUploadDatasetDocumentUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/documents`
+}
+
+/**
+ * Uploads a Dataset Document.
+ * @summary Upload a Dataset Document
+ */
+export const uploadDatasetDocument = async (datasetId: string,
+    uploadDatasetDocumentBody: UploadDatasetDocumentBody, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetDocument> => {
+    const formData = new FormData();
+formData.append(`file`, uploadDatasetDocumentBody.file);
+
+  return apiFetch<DatasetDocument>(getUploadDatasetDocumentUrl(datasetId),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+export const getGetDatasetDocumentUrl = (datasetId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/documents/${documentId}`
+}
+
+/**
+ * Gets a Dataset Document.
+ * @summary Get a Dataset Document
+ */
+export const getDatasetDocument = async (datasetId: string,
+    documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetDocument> => {
+
+  return apiFetch<DatasetDocument>(getGetDatasetDocumentUrl(datasetId,documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getDeleteDatasetDocumentUrl = (datasetId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/documents/${documentId}`
+}
+
+/**
+ * Deletes a Dataset Document.
+ * @summary Delete a Dataset Document
+ */
+export const deleteDatasetDocument = async (datasetId: string,
+    documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteDatasetDocumentUrl(datasetId,documentId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getDownloadDatasetDocumentUrl = (datasetId: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/documents/${documentId}/content`
+}
+
+/**
+ * Downloads the raw content of a Dataset Document.
+ * @summary Download a Dataset Document
+ */
+export const downloadDatasetDocument = async (datasetId: string,
+    documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getDownloadDatasetDocumentUrl(datasetId,documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getListDatasetQaPairsUrl = (datasetId: string,
+    params?: ListDatasetQaPairsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/datasets/${datasetId}/qa-pairs?${stringifiedParams}` : `/api/v1/datasets/${datasetId}/qa-pairs`
+}
+
+/**
+ * Lists Dataset QA Pairs with pagination.
+ * @summary List Dataset QA Pairs
+ */
+export const listDatasetQaPairs = async (datasetId: string,
+    params?: ListDatasetQaPairsParams, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetQaPairPage> => {
+
+  return apiFetch<DatasetQaPairPage>(getListDatasetQaPairsUrl(datasetId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getCreateDatasetQaPairUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/qa-pairs`
+}
+
+/**
+ * Creates a Dataset QA Pair.
+ * @summary Create a Dataset QA Pair
+ */
+export const createDatasetQaPair = async (datasetId: string,
+    createDatasetQaPairReq: CreateDatasetQaPairReq, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetQaPair> => {
+
+  return apiFetch<DatasetQaPair>(getCreateDatasetQaPairUrl(datasetId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createDatasetQaPairReq, options?.headers)
+  }
+);}
+
+
+
+export const getImportDatasetQaPairsUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/qa-pairs/import`
+}
+
+/**
+ * Imports Dataset QA Pairs from a CSV, JSON, or JSONL file.
+ * @summary Import Dataset QA Pairs
+ */
+export const importDatasetQaPairs = async (datasetId: string,
+    importDatasetQaPairsBody: ImportDatasetQaPairsBody, options?: Parameters<typeof apiFetch>[1]): Promise<ImportDatasetQaPairsResp> => {
+    const formData = new FormData();
+formData.append(`file`, importDatasetQaPairsBody.file);
+if(importDatasetQaPairsBody.mode !== undefined) {
+ formData.append(`mode`, importDatasetQaPairsBody.mode);
+ }
+
+  return apiFetch<ImportDatasetQaPairsResp>(getImportDatasetQaPairsUrl(datasetId),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+export const getGetDatasetQaPairUrl = (datasetId: string,
+    qaPairId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/qa-pairs/${qaPairId}`
+}
+
+/**
+ * Gets a Dataset QA Pair.
+ * @summary Get a Dataset QA Pair
+ */
+export const getDatasetQaPair = async (datasetId: string,
+    qaPairId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetQaPair> => {
+
+  return apiFetch<DatasetQaPair>(getGetDatasetQaPairUrl(datasetId,qaPairId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getUpdateDatasetQaPairUrl = (datasetId: string,
+    qaPairId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/qa-pairs/${qaPairId}`
+}
+
+/**
+ * Updates a Dataset QA Pair.
+ * @summary Update a Dataset QA Pair
+ */
+export const updateDatasetQaPair = async (datasetId: string,
+    qaPairId: string,
+    updateDatasetQaPairReq: UpdateDatasetQaPairReq, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetQaPair> => {
+
+  return apiFetch<DatasetQaPair>(getUpdateDatasetQaPairUrl(datasetId,qaPairId),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateDatasetQaPairReq, options?.headers)
+  }
+);}
+
+
+
+export const getDeleteDatasetQaPairUrl = (datasetId: string,
+    qaPairId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/qa-pairs/${qaPairId}`
+}
+
+/**
+ * Deletes a Dataset QA Pair.
+ * @summary Delete a Dataset QA Pair
+ */
+export const deleteDatasetQaPair = async (datasetId: string,
+    qaPairId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteDatasetQaPairUrl(datasetId,qaPairId),
   {
     ...options,
     method: 'DELETE'

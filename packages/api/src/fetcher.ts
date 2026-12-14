@@ -54,12 +54,25 @@ export async function apiFetch<T>(
     headers,
   });
 
+  const contentType = (
+    response.headers.get('content-type') ?? ''
+  ).toLowerCase();
+
+  if (
+    response.ok &&
+    ![204, 205, 304].includes(response.status) &&
+    contentType &&
+    !contentType.includes('json') &&
+    !contentType.startsWith('text/')
+  ) {
+    return (await response.blob()) as T;
+  }
+
   const text = [204, 205, 304].includes(response.status)
     ? ''
     : await response.text();
-  const contentType = response.headers.get('content-type') ?? '';
   const data =
-    text && contentType.toLowerCase().includes('json')
+    text && contentType.includes('json')
       ? JSON.parse(text)
       : text || undefined;
 

@@ -5,46 +5,85 @@ import type {
   DatasetPage,
   UpdateDatasetReq,
 } from '@ontology-evaluation/api/types';
-import { count, desc, eq } from 'drizzle-orm';
-import { index, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { count, desc, eq, inArray } from 'drizzle-orm';
 import type { AppDatabase } from '../db/index.js';
-
-export const dataset = sqliteTable(
-  'dataset',
-  {
-    id: text('id').primaryKey(),
-    name: text('name').notNull(),
-    description: text('description').notNull().default(''),
-    createdAt: text('created_at').notNull(),
-    updatedAt: text('updated_at').notNull(),
-  },
-  (table) => [
-    index('idx_dataset_updated_at_id').on(table.updatedAt, table.id),
-  ],
-);
+import { dataset, datasetDocument, datasetQaPair } from './schema.js';
+import { removeDatasetStorage } from './storage.js';
 
 type DatasetRow = typeof dataset.$inferSelect;
 
-export function ensureDatasetTable(db: AppDatabase): void {
-  db.$client.exec(`
-    CREATE TABLE IF NOT EXISTS dataset (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      description TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_dataset_updated_at_id
-      ON dataset (updated_at DESC, id DESC);
-  `);
+interface DatasetCounts {
+  documentCount: number;
+  qaPairCount: number;
 }
 
-function toPublicDataset(row: DatasetRow): Dataset {
+function toPublicDataset(row: DatasetRow, counts: DatasetCounts): Dataset {
   return {
     id: row.id,
     name: row.name,
     description: row.description,
+    documentCount: counts.documentCount,
+    qaPairCount: counts.qaPairCount,
   };
+}
+
+function loadDatasetCountsMap(
+  db: AppDatabase,
+  datasetIds: readonly string[],
+): Map<string, DatasetCounts> {
+  const result = new Map<string, DatasetCounts>();
+  if (datasetIds.length === 0) {
+    return result;
+  }
+
+  for (const id of datasetIds) {
+    result.set(id, { documentCount: 0, qaPairCount: 0 });
+  }
+
+  const docCounts = db
+    .select({
+      datasetId: datasetDocument.datasetId,
+      total: count(),
+    })
+    .from(datasetDocument)
+    .where(inArray(datasetDocument.datasetId, [...datasetIds]))
+    .groupBy(datasetDocument.datasetId)
+    .all();
+
+  for (const row of docCounts) {
+    const entry = result.get(row.datasetId);
+    if (entry) {
+      entry.documentCount = row.total;
+    }
+  }
+
+  const qaCounts = db
+    .select({
+      datasetId: datasetQaPair.datasetId,
+      total: count(),
+    })
+    .from(datasetQaPair)
+    .where(inArray(datasetQaPair.datasetId, [...datasetIds]))
+    .groupBy(datasetQaPair.datasetId)
+    .all();
+
+  for (const row of qaCounts) {
+    const entry = result.get(row.datasetId);
+    if (entry) {
+      entry.qaPairCount = row.total;
+    }
+  }
+
+  return result;
+}
+
+export function datasetExists(db: AppDatabase, datasetId: string): boolean {
+  const row = db
+    .select({ id: dataset.id })
+    .from(dataset)
+    .where(eq(dataset.id, datasetId))
+    .get();
+  return Boolean(row);
 }
 
 export function listDatasets(
@@ -61,8 +100,18 @@ export function listDatasets(
     .offset(offset)
     .all();
 
+  const countsMap = loadDatasetCountsMap(
+    db,
+    rows.map((row) => row.id),
+  );
+
   return {
-    items: rows.map(toPublicDataset),
+    items: rows.map((row) =>
+      toPublicDataset(
+        row,
+        countsMap.get(row.id) ?? { documentCount: 0, qaPairCount: 0 },
+      ),
+    ),
     total: totalRow?.total ?? 0,
     limit,
     offset,
@@ -71,7 +120,14 @@ export function listDatasets(
 
 export function getDataset(db: AppDatabase, id: string): Dataset | null {
   const row = db.select().from(dataset).where(eq(dataset.id, id)).get();
-  return row ? toPublicDataset(row) : null;
+  if (!row) {
+    return null;
+  }
+  const countsMap = loadDatasetCountsMap(db, [row.id]);
+  return toPublicDataset(
+    row,
+    countsMap.get(row.id) ?? { documentCount: 0, qaPairCount: 0 },
+  );
 }
 
 export function createDataset(
@@ -93,7 +149,13 @@ export function createDataset(
     })
     .run();
 
-  return { id, name, description };
+  return {
+    id,
+    name,
+    description,
+    documentCount: 0,
+    qaPairCount: 0,
+  };
 }
 
 export function updateDataset(
@@ -118,10 +180,26 @@ export function updateDataset(
     .returning()
     .get();
 
-  return row ? toPublicDataset(row) : null;
+  if (!row) {
+    return null;
+  }
+
+  const countsMap = loadDatasetCountsMap(db, [row.id]);
+  return toPublicDataset(
+    row,
+    countsMap.get(row.id) ?? { documentCount: 0, qaPairCount: 0 },
+  );
 }
 
-export function deleteDataset(db: AppDatabase, id: string): boolean {
+export function deleteDataset(
+  db: AppDatabase,
+  storageDir: string,
+  id: string,
+): boolean {
   const result = db.delete(dataset).where(eq(dataset.id, id)).run();
-  return result.changes > 0;
+  if (result.changes === 0) {
+    return false;
+  }
+  removeDatasetStorage(storageDir, id);
+  return true;
 }

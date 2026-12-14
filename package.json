@@ -11,6 +11,7 @@
     "dev:portal": "pnpm --filter @ontology-evaluation/portal dev",
     "dev:server": "pnpm --filter @ontology-evaluation/server dev",
     "gen:api": "pnpm --filter @ontology-evaluation/api gen",
+    "test": "pnpm -r --if-present run test",
     "typecheck": "pnpm -r --if-present run typecheck"
   },
   "devDependencies": {

@@ -149,6 +149,249 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/datasets/{datasetId}/documents:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      tags:
+        - Dataset
+      operationId: listDatasetDocuments
+      summary: List Dataset Documents
+      description: Lists Dataset Documents with pagination.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated Dataset Documents.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetDocumentPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags:
+        - Dataset
+      operationId: uploadDatasetDocument
+      summary: Upload a Dataset Document
+      description: Uploads a Dataset Document.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Uploaded Dataset Document.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetDocument"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/datasets/{datasetId}/documents/{documentId}:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/DocumentId"
+    get:
+      tags:
+        - Dataset
+      operationId: getDatasetDocument
+      summary: Get a Dataset Document
+      description: Gets a Dataset Document.
+      responses:
+        "200":
+          description: Dataset Document.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetDocument"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags:
+        - Dataset
+      operationId: deleteDatasetDocument
+      summary: Delete a Dataset Document
+      description: Deletes a Dataset Document.
+      responses:
+        "204":
+          description: Deleted Dataset Document.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/documents/{documentId}/content:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/DocumentId"
+    get:
+      tags:
+        - Dataset
+      operationId: downloadDatasetDocument
+      summary: Download a Dataset Document
+      description: Downloads the raw content of a Dataset Document.
+      responses:
+        "200":
+          description: Raw Dataset Document content.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/qa-pairs:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      tags:
+        - Dataset
+      operationId: listDatasetQaPairs
+      summary: List Dataset QA Pairs
+      description: Lists Dataset QA Pairs with pagination.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated Dataset QA Pairs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetQaPairPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags:
+        - Dataset
+      operationId: createDatasetQaPair
+      summary: Create a Dataset QA Pair
+      description: Creates a Dataset QA Pair.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDatasetQaPairReq"
+      responses:
+        "201":
+          description: Created Dataset QA Pair.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetQaPair"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/qa-pairs/import:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      tags:
+        - Dataset
+      operationId: importDatasetQaPairs
+      summary: Import Dataset QA Pairs
+      description: Imports Dataset QA Pairs from a CSV, JSON, or JSONL file.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                mode:
+                  $ref: "#/components/schemas/DatasetQaPairImportMode"
+      responses:
+        "200":
+          description: Imported Dataset QA Pairs result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportDatasetQaPairsResp"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/qa-pairs/{qaPairId}:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/QaPairId"
+    get:
+      tags:
+        - Dataset
+      operationId: getDatasetQaPair
+      summary: Get a Dataset QA Pair
+      description: Gets a Dataset QA Pair.
+      responses:
+        "200":
+          description: Dataset QA Pair.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetQaPair"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags:
+        - Dataset
+      operationId: updateDatasetQaPair
+      summary: Update a Dataset QA Pair
+      description: Updates a Dataset QA Pair.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDatasetQaPairReq"
+      responses:
+        "200":
+          description: Updated Dataset QA Pair.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetQaPair"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags:
+        - Dataset
+      operationId: deleteDatasetQaPair
+      summary: Delete a Dataset QA Pair
+      description: Deletes a Dataset QA Pair.
+      responses:
+        "204":
+          description: Deleted Dataset QA Pair.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/platforms:
     get:
       tags:
@@ -335,6 +578,20 @@ components:
       schema:
         type: string
         maxLength: 32
+    DocumentId:
+      name: documentId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
+    QaPairId:
+      name: qaPairId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
     PlatformId:
       name: platformId
       in: path
@@ -348,6 +605,8 @@ components:
       description: Invalid request.
     NotFound:
       description: Resource not found.
+    Conflict:
+      description: Resource conflict.
     BadGateway:
       description: Upstream service request failed.
 
@@ -416,6 +675,10 @@ components:
           type: string
         description:
           type: string
+        documentCount:
+          type: integer
+        qaPairCount:
+          type: integer
 
     DatasetPage:
       type: object
@@ -429,6 +692,107 @@ components:
         limit:
           type: integer
         offset:
+          type: integer
+
+    DatasetDocument:
+      type: object
+      properties:
+        id:
+          type: string
+        datasetId:
+          type: string
+        fileName:
+          type: string
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+        sha256:
+          type: string
+        createdAt:
+          type: string
+
+    DatasetDocumentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetDocument"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    DatasetQaPairImportMode:
+      type: string
+      enum:
+        - append
+        - replace
+
+    CreateDatasetQaPairReq:
+      type: object
+      required:
+        - question
+        - answer
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 8192
+
+    UpdateDatasetQaPairReq:
+      type: object
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 8192
+
+    DatasetQaPair:
+      type: object
+      properties:
+        id:
+          type: string
+        datasetId:
+          type: string
+        question:
+          type: string
+        answer:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    DatasetQaPairPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetQaPair"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    ImportDatasetQaPairsResp:
+      type: object
+      properties:
+        importedCount:
           type: integer
 
     AutoOntologyConfig:

@@ -1,0 +1,403 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import type {
+  Dataset,
+  DatasetDocument,
+  DatasetDocumentPage,
+  DatasetPage,
+  DatasetQaPair,
+  DatasetQaPairPage,
+  ImportDatasetQaPairsResp,
+} from '@ontology-evaluation/api/types';
+import type { FastifyInstance } from 'fastify';
+import { buildApp } from '../app.js';
+
+function buildMultipartPayload(
+  parts: ReadonlyArray<
+    | { name: string; value: string }
+    | { name: string; fileName: string; contentType: string; content: Buffer }
+  >,
+): { boundary: string; body: Buffer } {
+  const boundary = '----oeTestBoundary9f8e7d6c5b4a';
+  const buffers: Buffer[] = [];
+
+  for (const part of parts) {
+    buffers.push(Buffer.from(`--${boundary}\r\n`, 'utf8'));
+    if ('fileName' in part) {
+      buffers.push(
+        Buffer.from(
+          `Content-Disposition: form-data; name="${part.name}"; filename="${part.fileName}"\r\nContent-Type: ${part.contentType}\r\n\r\n`,
+          'utf8',
+        ),
+      );
+      buffers.push(part.content);
+      buffers.push(Buffer.from('\r\n', 'utf8'));
+    } else {
+      buffers.push(
+        Buffer.from(
+          `Content-Disposition: form-data; name="${part.name}"\r\n\r\n${part.value}\r\n`,
+          'utf8',
+        ),
+      );
+    }
+  }
+
+  buffers.push(Buffer.from(`--${boundary}--\r\n`, 'utf8'));
+  return { boundary, body: Buffer.concat(buffers) };
+}
+
+describe('Dataset documents and QA pairs API', () => {
+  let app: FastifyInstance;
+
+  beforeEach(async () => {
+    app = await buildApp({ dbPath: ':memory:' });
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it('manages dataset documents on disk by documentId and enforces unique file names', async () => {
+    const createRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/datasets',
+      payload: { name: 'Weld Benchmark', description: 'SMT-03 corpus' },
+    });
+    assert.equal(createRes.statusCode, 201);
+    const created = createRes.json<Dataset>();
+    assert.ok(created.id);
+    assert.equal(created.documentCount, 0);
+    assert.equal(created.qaPairCount, 0);
+
+    const longChineseFileName = `${'工业制造产线焊接异常调查报告_'.repeat(8)}终版.md`;
+    const fileBytes = Buffer.from('# X200 Weld Report\nLine: SMT-03\n', 'utf8');
+    const expectedSha256 = createHash('sha256').update(fileBytes).digest('hex');
+
+    const uploadPayload = buildMultipartPayload([
+      {
+        name: 'file',
+        fileName: longChineseFileName,
+        contentType: 'text/markdown',
+        content: fileBytes,
+      },
+    ]);
+
+    const uploadRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${created.id}/documents`,
+      headers: {
+        'content-type': `multipart/form-data; boundary=${uploadPayload.boundary}`,
+      },
+      payload: uploadPayload.body,
+    });
+    assert.equal(uploadRes.statusCode, 201);
+    const doc = uploadRes.json<DatasetDocument>();
+    assert.ok(doc.id?.startsWith('doc_'));
+    assert.equal(doc.fileName, longChineseFileName);
+    assert.equal(doc.mimeType, 'text/markdown');
+    assert.equal(doc.sizeBytes, fileBytes.byteLength);
+    assert.equal(doc.sha256, expectedSha256);
+
+    const diskPath = path.join(
+      app.storageDir,
+      'dataset',
+      created.id,
+      'documents',
+      doc.id!,
+    );
+    assert.equal(existsSync(diskPath), true);
+
+    // Duplicate upload in the same dataset must return 409 without clobbering existing file
+    const duplicatePayload = buildMultipartPayload([
+      {
+        name: 'file',
+        fileName: longChineseFileName,
+        contentType: 'text/markdown',
+        content: Buffer.from('different content', 'utf8'),
+      },
+    ]);
+    const dupRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${created.id}/documents`,
+      headers: {
+        'content-type': `multipart/form-data; boundary=${duplicatePayload.boundary}`,
+      },
+      payload: duplicatePayload.body,
+    });
+    assert.equal(dupRes.statusCode, 409);
+
+    // Download must return the original unaltered bytes
+    const downloadRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/datasets/${created.id}/documents/${doc.id}/content`,
+    });
+    assert.equal(downloadRes.statusCode, 200);
+    assert.deepEqual(downloadRes.rawPayload, fileBytes);
+
+    // Dataset list and get must report documentCount = 1
+    const listRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/datasets',
+    });
+    assert.equal(listRes.statusCode, 200);
+    const page = listRes.json<DatasetPage>();
+    assert.equal(page.items?.[0]?.documentCount, 1);
+
+    const docListRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/datasets/${created.id}/documents`,
+    });
+    assert.equal(docListRes.statusCode, 200);
+    const docPage = docListRes.json<DatasetDocumentPage>();
+    assert.equal(docPage.total, 1);
+    assert.equal(docPage.items?.[0]?.id, doc.id);
+
+    // Delete single document removes file on disk
+    const deleteDocRes = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/datasets/${created.id}/documents/${doc.id}`,
+    });
+    assert.equal(deleteDocRes.statusCode, 204);
+    assert.equal(existsSync(diskPath), false);
+  });
+
+  it('supports QA pair CRUD, strict CSV/JSON/JSONL imports, and cascades dataset deletion', async () => {
+    const dsRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/datasets',
+      payload: { name: 'QA Suite' },
+    });
+    const ds = dsRes.json<Dataset>();
+    assert.ok(ds.id);
+
+    // Upload a document to also verify dataset deletion cleans up storage directory
+    const docPayload = buildMultipartPayload([
+      {
+        name: 'file',
+        fileName: 'notes.txt',
+        contentType: 'text/plain',
+        content: Buffer.from('reference notes', 'utf8'),
+      },
+    ]);
+    await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${ds.id}/documents`,
+      headers: {
+        'content-type': `multipart/form-data; boundary=${docPayload.boundary}`,
+      },
+      payload: docPayload.body,
+    });
+
+    // Single QA pair CRUD
+    const createQaRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${ds.id}/qa-pairs`,
+      payload: {
+        question: 'Which production line was inspected?',
+        answer: 'SMT-03',
+      },
+    });
+    assert.equal(createQaRes.statusCode, 201);
+    const qa1 = createQaRes.json<DatasetQaPair>();
+    assert.ok(qa1.id?.startsWith('qa_'));
+
+    const patchQaRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/datasets/${ds.id}/qa-pairs/${qa1.id}`,
+      payload: { answer: 'Line SMT-03' },
+    });
+    assert.equal(patchQaRes.statusCode, 200);
+    assert.equal(patchQaRes.json<DatasetQaPair>().answer, 'Line SMT-03');
+
+    // Reject legacy CSV header aliases (zero compatibility mode)
+    const legacyCsv = buildMultipartPayload([
+      {
+        name: 'file',
+        fileName: 'legacy.csv',
+        contentType: 'text/csv',
+        content: Buffer.from('question,expected_answer\nQ1,A1\n', 'utf8'),
+      },
+    ]);
+    const legacyRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${ds.id}/qa-pairs/import`,
+      headers: {
+        'content-type': `multipart/form-data; boundary=${legacyCsv.boundary}`,
+      },
+      payload: legacyCsv.body,
+    });
+    assert.equal(legacyRes.statusCode, 400);
+
+    // Import strict CSV in append mode (with RFC 4180 quotes and field 'mode' placed AFTER 'file')
+    const validCsv = buildMultipartPayload([
+      {
+        name: 'file',
+        fileName: 'batch.csv',
+        contentType: 'text/csv',
+        content: Buffer.from(
+          'question,answer\n"Q2, multiline\nprompt","A2 ""quoted"""\nQ3,A3\n',
+          'utf8',
+        ),
+      },
+      { name: 'mode', value: 'append' },
+    ]);
+    const csvImportRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${ds.id}/qa-pairs/import`,
+      headers: {
+        'content-type': `multipart/form-data; boundary=${validCsv.boundary}`,
+      },
+      payload: validCsv.body,
+    });
+    assert.equal(csvImportRes.statusCode, 200);
+    assert.equal(
+      csvImportRes.json<ImportDatasetQaPairsResp>().importedCount,
+      2,
+    );
+
+    const listAfterAppend = await app.inject({
+      method: 'GET',
+      url: `/api/v1/datasets/${ds.id}/qa-pairs`,
+    });
+    const appendPage = listAfterAppend.json<DatasetQaPairPage>();
+    assert.equal(appendPage.total, 3);
+    assert.deepEqual(
+      appendPage.items?.map((item) => item.answer),
+      ['Line SMT-03', 'A2 "quoted"', 'A3'],
+    );
+
+    // Import JSONL in replace mode
+    const jsonlPayload = buildMultipartPayload([
+      {
+        name: 'file',
+        fileName: 'replace.jsonl',
+        contentType: 'application/x-ndjson',
+        content: Buffer.from(
+          '{"question":"First?","answer":"One"}\n{"question":"Second?","answer":"Two"}\n',
+          'utf8',
+        ),
+      },
+      { name: 'mode', value: 'replace' },
+    ]);
+    const replaceRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${ds.id}/qa-pairs/import`,
+      headers: {
+        'content-type': `multipart/form-data; boundary=${jsonlPayload.boundary}`,
+      },
+      payload: jsonlPayload.body,
+    });
+    assert.equal(replaceRes.statusCode, 200);
+    assert.equal(replaceRes.json<ImportDatasetQaPairsResp>().importedCount, 2);
+
+    const dsDetailRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/datasets/${ds.id}`,
+    });
+    const refreshedDs = dsDetailRes.json<Dataset>();
+    assert.equal(refreshedDs.documentCount, 1);
+    assert.equal(refreshedDs.qaPairCount, 2);
+
+    const datasetStorageDir = path.join(app.storageDir, 'dataset', ds.id);
+    assert.equal(existsSync(datasetStorageDir), true);
+
+    // Deleting the dataset cascades DB records and removes its storage folder
+    const delDsRes = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/datasets/${ds.id}`,
+    });
+    assert.equal(delDsRes.statusCode, 204);
+    assert.equal(existsSync(datasetStorageDir), false);
+  });
+
+  it('supports JSON array import, rolls back invalid imports atomically, and enforces 404s', async () => {
+    const missingDocRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/datasets/ds_missing/documents',
+    });
+    assert.equal(missingDocRes.statusCode, 404);
+
+    const missingQaRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/datasets/ds_missing/qa-pairs',
+    });
+    assert.equal(missingQaRes.statusCode, 404);
+
+    const dsRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/datasets',
+      payload: { name: 'JSON Import Test' },
+    });
+    const ds = dsRes.json<Dataset>();
+    assert.ok(ds.id);
+
+    const jsonPayload = buildMultipartPayload([
+      {
+        name: 'file',
+        fileName: 'items.json',
+        contentType: 'application/json',
+        content: Buffer.from(
+          JSON.stringify([
+            { question: 'Q-A', answer: 'A-A' },
+            { question: 'Q-B', answer: 'A-B' },
+            { question: 'Q-C', answer: 'A-C' },
+          ]),
+          'utf8',
+        ),
+      },
+    ]);
+    const importRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${ds.id}/qa-pairs/import`,
+      headers: {
+        'content-type': `multipart/form-data; boundary=${jsonPayload.boundary}`,
+      },
+      payload: jsonPayload.body,
+    });
+    assert.equal(importRes.statusCode, 200);
+    assert.equal(importRes.json<ImportDatasetQaPairsResp>().importedCount, 3);
+
+    // Invalid replace import must fail with 400 and preserve existing 3 QA pairs
+    const invalidReplace = buildMultipartPayload([
+      {
+        name: 'file',
+        fileName: 'broken.json',
+        contentType: 'application/json',
+        content: Buffer.from(
+          JSON.stringify([
+            { question: 'Valid Q', answer: 'Valid A' },
+            { question: 'Missing Answer', answer: '   ' },
+          ]),
+          'utf8',
+        ),
+      },
+      { name: 'mode', value: 'replace' },
+    ]);
+    const brokenRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${ds.id}/qa-pairs/import`,
+      headers: {
+        'content-type': `multipart/form-data; boundary=${invalidReplace.boundary}`,
+      },
+      payload: invalidReplace.body,
+    });
+    assert.equal(brokenRes.statusCode, 400);
+
+    // Pagination check
+    const page1Res = await app.inject({
+      method: 'GET',
+      url: `/api/v1/datasets/${ds.id}/qa-pairs?limit=2&offset=0`,
+    });
+    assert.equal(page1Res.statusCode, 200);
+    const page1 = page1Res.json<DatasetQaPairPage>();
+    assert.equal(page1.total, 3);
+    assert.equal(page1.items?.length, 2);
+    assert.deepEqual(
+      page1.items?.map((item) => item.question),
+      ['Q-A', 'Q-B'],
+    );
+  });
+});
