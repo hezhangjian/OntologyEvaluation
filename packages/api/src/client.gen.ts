@@ -3,10 +3,13 @@
  * Do not make direct changes to the file.
  */
 import type {
+  Connector,
+  ConnectorPage,
   CreateDatasetReq,
   CreatePlatformReq,
   Dataset,
   DatasetPage,
+  ListConnectorsParams,
   ListDatasetsParams,
   ListLlmModelsReq,
   ListPlatformsParams,
@@ -45,6 +48,63 @@ const jsonRequestOptions = <Method extends string>(method: Method, body: unknown
   headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
   body: JSON.stringify(body),
 });
+
+export const getListConnectorsUrl = (params?: ListConnectorsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/connectors?${stringifiedParams}` : `/api/v1/connectors`
+}
+
+/**
+ * Lists Connectors with pagination.
+ * @summary List Connectors
+ */
+export const listConnectors = async (params?: ListConnectorsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ConnectorPage> => {
+
+  return apiFetch<ConnectorPage>(getListConnectorsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getGetConnectorUrl = (connectorId: string,) => {
+
+
+
+
+  return `/api/v1/connectors/${connectorId}`
+}
+
+/**
+ * Gets a Connector.
+ * @summary Get a Connector
+ */
+export const getConnector = async (connectorId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Connector> => {
+
+  return apiFetch<Connector>(getGetConnectorUrl(connectorId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
 
 export const getListDatasetsUrl = (params?: ListDatasetsParams,) => {
   const normalizedParams = new URLSearchParams();
