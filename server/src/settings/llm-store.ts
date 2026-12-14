@@ -18,7 +18,7 @@ export interface StoredLlmSettings {
 
 export const systemSetting = sqliteTable('system_setting', {
   key: text('key').primaryKey(),
-  value: text('value', { mode: 'json' }).$type<StoredLlmSettings>().notNull(),
+  value: text('value', { mode: 'json' }).$type<unknown>().notNull(),
   updatedAt: text('updated_at').notNull(),
 });
 
@@ -82,7 +82,9 @@ export function readStoredLlmSettings(db: AppDatabase): StoredLlmSettings {
     .where(eq(systemSetting.key, LLM_SETTING_KEY))
     .get();
 
-  return row ? row.value : { ...DEFAULT_LLM_SETTINGS };
+  return row && row.value && typeof row.value === 'object'
+    ? (row.value as StoredLlmSettings)
+    : { ...DEFAULT_LLM_SETTINGS };
 }
 
 export function readLlmSettings(db: AppDatabase): LlmSettings {

@@ -761,6 +761,81 @@ export interface TaskPage {
   offset?: number;
 }
 
+export type AnswerMatchStatus = typeof AnswerMatchStatus[keyof typeof AnswerMatchStatus];
+
+
+export const AnswerMatchStatus = {
+  correct: 'correct',
+  partial: 'partial',
+  wrong: 'wrong',
+} as const;
+
+export interface JudgeSettings {
+  enabled?: boolean;
+}
+
+export interface UpdateJudgeSettingsReq {
+  enabled: boolean;
+}
+
+export interface JudgeTestResult {
+  ok?: boolean;
+  message?: string;
+  latencyMs?: number;
+  provider?: LlmProvider;
+  model?: string;
+  sampleStatus?: AnswerMatchStatus;
+  sampleScore?: number;
+  sampleReason?: string;
+}
+
+export interface CalibrateJudgeReq {
+  /**
+     * @minLength 1
+     * @maxLength 4096
+     */
+  question: string;
+  /**
+     * @minLength 1
+     * @maxLength 8192
+     */
+  answer: string;
+  /** @maxLength 8192 */
+  beforeAnswer?: string;
+  /**
+     * @minLength 1
+     * @maxLength 8192
+     */
+  afterAnswer: string;
+  /** @maxLength 2048 */
+  gradingRubric?: string;
+}
+
+export interface CalibrateJudgeResult {
+  textBeforeStatus?: AnswerMatchStatus;
+  textBeforeScore?: number;
+  textAfterStatus?: AnswerMatchStatus;
+  textAfterScore?: number;
+  llmConfigured?: boolean;
+  /** @nullable */
+  llmModel?: string | null;
+  llmBeforeStatus?: AnswerMatchStatus | null;
+  /** @nullable */
+  llmBeforeScore?: number | null;
+  /** @nullable */
+  llmBeforeReason?: string | null;
+  llmAfterStatus?: AnswerMatchStatus | null;
+  /** @nullable */
+  llmAfterScore?: number | null;
+  /** @nullable */
+  llmAfterReason?: string | null;
+  /** @nullable */
+  llmError?: string | null;
+  /** @nullable */
+  agreementOnAfter?: boolean | null;
+  latencyMs?: number;
+}
+
 export type OntologyFormat = typeof OntologyFormat[keyof typeof OntologyFormat];
 
 

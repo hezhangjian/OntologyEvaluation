@@ -1010,6 +1010,82 @@ paths:
         "502":
           $ref: "#/components/responses/BadGateway"
 
+  /api/v1/settings/judge:
+    get:
+      tags:
+        - Setting
+      operationId: getJudgeSettings
+      summary: Get Judge Settings
+      description: Gets the semantic LLM-as-Judge grading settings.
+      responses:
+        "200":
+          description: Judge settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeSettings"
+    put:
+      tags:
+        - Setting
+      operationId: updateJudgeSettings
+      summary: Update Judge Settings
+      description: Updates the semantic LLM-as-Judge grading settings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateJudgeSettingsReq"
+      responses:
+        "200":
+          description: Updated Judge settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/settings/judge/tests:
+    post:
+      tags:
+        - Setting
+      operationId: testJudgeSettings
+      summary: Test Judge Connection
+      description: Runs a sample semantic grading check against the configured LLM provider.
+      responses:
+        "200":
+          description: Judge connectivity and sample grading result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeTestResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/settings/judge/calibrations:
+    post:
+      tags:
+        - Setting
+      operationId: calibrateJudge
+      summary: Calibrate Judge Grading
+      description: Compares deterministic text grading and blind LLM-as-Judge grading side-by-side on a custom QA pair.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalibrateJudgeReq"
+      responses:
+        "200":
+          description: Side-by-side text and LLM judge calibration result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalibrateJudgeResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
   /api/v1/ontology-analyses:
     post:
       tags:
@@ -2203,6 +2279,118 @@ components:
         limit:
           type: integer
         offset:
+          type: integer
+
+    AnswerMatchStatus:
+      type: string
+      enum:
+        - correct
+        - partial
+        - wrong
+
+    JudgeSettings:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+
+    UpdateJudgeSettingsReq:
+      type: object
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+
+    JudgeTestResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        latencyMs:
+          type: integer
+        provider:
+          $ref: "#/components/schemas/LlmProvider"
+        model:
+          type: string
+        sampleStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        sampleScore:
+          type: number
+        sampleReason:
+          type: string
+
+    CalibrateJudgeReq:
+      type: object
+      required:
+        - question
+        - answer
+        - afterAnswer
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 8192
+        beforeAnswer:
+          type: string
+          maxLength: 8192
+        afterAnswer:
+          type: string
+          minLength: 1
+          maxLength: 8192
+        gradingRubric:
+          type: string
+          maxLength: 2048
+
+    CalibrateJudgeResult:
+      type: object
+      properties:
+        textBeforeStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        textBeforeScore:
+          type: number
+        textAfterStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        textAfterScore:
+          type: number
+        llmConfigured:
+          type: boolean
+        llmModel:
+          type: string
+          nullable: true
+        llmBeforeStatus:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AnswerMatchStatus"
+        llmBeforeScore:
+          type: number
+          nullable: true
+        llmBeforeReason:
+          type: string
+          nullable: true
+        llmAfterStatus:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AnswerMatchStatus"
+        llmAfterScore:
+          type: number
+          nullable: true
+        llmAfterReason:
+          type: string
+          nullable: true
+        llmError:
+          type: string
+          nullable: true
+        agreementOnAfter:
+          type: boolean
+          nullable: true
+        latencyMs:
           type: integer
 
     OntologyFormat:

@@ -4,6 +4,8 @@
  */
 import type {
   AnalyzeOntologyReq,
+  CalibrateJudgeReq,
+  CalibrateJudgeResult,
   Connector,
   ConnectorPage,
   CreateDataSourceReq,
@@ -28,6 +30,8 @@ import type {
   DiffOntologiesReq,
   ImportDatasetQaPairsBody,
   ImportDatasetQaPairsResp,
+  JudgeSettings,
+  JudgeTestResult,
   ListConnectorsParams,
   ListDataSourcesParams,
   ListDatasetDocumentsParams,
@@ -55,6 +59,7 @@ import type {
   UpdateDataSourceReq,
   UpdateDatasetQaPairReq,
   UpdateDatasetReq,
+  UpdateJudgeSettingsReq,
   UpdateLlmSettingsReq,
   UpdatePlatformReq,
   UpdateTaskReq,
@@ -1381,6 +1386,102 @@ export const listLlmModels = async (listLlmModelsReq: ListLlmModelsReq, options?
   {
     ...options,
     ...jsonRequestOptions('POST', listLlmModelsReq, options?.headers)
+  }
+);}
+
+
+
+export const getGetJudgeSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/settings/judge`
+}
+
+/**
+ * Gets the semantic LLM-as-Judge grading settings.
+ * @summary Get Judge Settings
+ */
+export const getJudgeSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<JudgeSettings> => {
+
+  return apiFetch<JudgeSettings>(getGetJudgeSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getUpdateJudgeSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/settings/judge`
+}
+
+/**
+ * Updates the semantic LLM-as-Judge grading settings.
+ * @summary Update Judge Settings
+ */
+export const updateJudgeSettings = async (updateJudgeSettingsReq: UpdateJudgeSettingsReq, options?: Parameters<typeof apiFetch>[1]): Promise<JudgeSettings> => {
+
+  return apiFetch<JudgeSettings>(getUpdateJudgeSettingsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', updateJudgeSettingsReq, options?.headers)
+  }
+);}
+
+
+
+export const getTestJudgeSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/settings/judge/tests`
+}
+
+/**
+ * Runs a sample semantic grading check against the configured LLM provider.
+ * @summary Test Judge Connection
+ */
+export const testJudgeSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<JudgeTestResult> => {
+
+  return apiFetch<JudgeTestResult>(getTestJudgeSettingsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export const getCalibrateJudgeUrl = () => {
+
+
+
+
+  return `/api/v1/settings/judge/calibrations`
+}
+
+/**
+ * Compares deterministic text grading and blind LLM-as-Judge grading side-by-side on a custom QA pair.
+ * @summary Calibrate Judge Grading
+ */
+export const calibrateJudge = async (calibrateJudgeReq: CalibrateJudgeReq, options?: Parameters<typeof apiFetch>[1]): Promise<CalibrateJudgeResult> => {
+
+  return apiFetch<CalibrateJudgeResult>(getCalibrateJudgeUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', calibrateJudgeReq, options?.headers)
   }
 );}
 

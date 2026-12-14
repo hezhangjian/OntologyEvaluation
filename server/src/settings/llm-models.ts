@@ -2,6 +2,9 @@ import {
   LlmProvider,
   type LlmModel,
 } from '@ontology-evaluation/api/types';
+import { isSameHttpOrigin, safeOutboundFetch } from '../shared/url-guard.js';
+
+export { isSameHttpOrigin };
 
 const FETCH_MODELS_TIMEOUT_MS = 15_000;
 const ANTHROPIC_API_VERSION = '2023-06-01';
@@ -15,19 +18,6 @@ export class UpstreamLlmModelsError extends Error {
     super(message);
     this.name = 'UpstreamLlmModelsError';
     this.upstreamStatus = upstreamStatus;
-  }
-}
-
-export function isSameHttpOrigin(urlA: string, urlB: string): boolean {
-  try {
-    const parsedA = new URL(urlA);
-    const parsedB = new URL(urlB);
-    return (
-      (parsedA.protocol === 'http:' || parsedA.protocol === 'https:') &&
-      parsedA.origin === parsedB.origin
-    );
-  } catch {
-    return false;
   }
 }
 
@@ -225,14 +215,19 @@ function mapHttpError(status: number): UpstreamLlmModelsError {
 async function fetchJson(
   url: string,
   headers: Record<string, string>,
+  fetchImpl: typeof globalThis.fetch = globalThis.fetch,
 ): Promise<{ status: number; ok: boolean; body: unknown }> {
   let response: Response;
   try {
-    response = await fetch(url, {
-      method: 'GET',
-      headers,
-      signal: AbortSignal.timeout(FETCH_MODELS_TIMEOUT_MS),
-    });
+    response = await safeOutboundFetch(
+      url,
+      {
+        method: 'GET',
+        headers,
+        signal: AbortSignal.timeout(FETCH_MODELS_TIMEOUT_MS),
+      },
+      fetchImpl,
+    );
   } catch (error) {
     if (
       error instanceof Error &&
@@ -262,11 +257,14 @@ async function fetchJson(
   }
 }
 
-export async function fetchLlmModels(params: {
-  provider: LlmProvider;
-  baseUrl: string;
-  apiKey: string;
-}): Promise<LlmModel[]> {
+export async function fetchLlmModels(
+  params: {
+    provider: LlmProvider;
+    baseUrl: string;
+    apiKey: string;
+  },
+  fetchImpl: typeof globalThis.fetch = globalThis.fetch,
+): Promise<LlmModel[]> {
   const { provider, baseUrl, apiKey } = params;
 
   if (provider === LlmProvider.anthropic) {
@@ -278,7 +276,11 @@ export async function fetchLlmModels(params: {
       headers['x-api-key'] = apiKey;
     }
 
-    const result = await fetchJson(buildAnthropicModelsUrl(baseUrl), headers);
+    const result = await fetchJson(
+      buildAnthropicModelsUrl(baseUrl),
+      headers,
+      fetchImpl,
+    );
     if (!result.ok) {
       throw mapHttpError(result.status);
     }
@@ -293,7 +295,11 @@ export async function fetchLlmModels(params: {
       headers['x-goog-api-key'] = apiKey;
     }
 
-    const result = await fetchJson(buildGeminiModelsUrl(baseUrl), headers);
+    const result = await fetchJson(
+      buildGeminiModelsUrl(baseUrl),
+      headers,
+      fetchImpl,
+    );
     if (!result.ok) {
       throw mapHttpError(result.status);
     }
@@ -311,8 +317,8 @@ export async function fetchLlmModels(params: {
   const candidateUrls = buildOpenAiModelUrls(baseUrl);
   let lastStatus = 502;
   for (let index = 0; index < candidateUrls.length; index += 1) {
-    const url = candidateUrls[index];
-    const result = await fetchJson(url, headers);
+    const url = candidateUrls[index]!;
+    const result = await fetchJson(url, headers, fetchImpl);
     if (result.ok) {
       return deduplicateAndSortModels(parseOpenAiCompatibleModels(result.body));
     }
