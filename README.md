@@ -16,6 +16,6 @@ pnpm dev
 - **Portal UI**: `http://localhost:15051`
 - **Server API**: `http://localhost:15052`
 
-## API contracts
+## API
 
-See `openapi/README.md` for REST API contracts.
+See [`openapi/README.md`](openapi/README.md) for the REST API contracts and conventions.
