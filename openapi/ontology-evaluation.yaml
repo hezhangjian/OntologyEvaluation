@@ -352,6 +352,27 @@ components:
       description: Upstream service request failed.
 
   schemas:
+    ConnectorFieldType:
+      type: string
+      enum:
+        - string
+        - url
+        - secret
+
+    ConnectorConfigField:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        type:
+          $ref: "#/components/schemas/ConnectorFieldType"
+        required:
+          type: boolean
+        placeholder:
+          type: string
+
     Connector:
       type: object
       properties:
@@ -361,6 +382,10 @@ components:
           type: string
         description:
           type: string
+        configFields:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectorConfigField"
 
     ConnectorPage:
       type: object
@@ -424,10 +449,19 @@ components:
         offset:
           type: integer
 
+    SecretFieldState:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        masked:
+          type: string
+
     CreatePlatformReq:
       type: object
       required:
         - name
+        - connectorId
       properties:
         name:
           type: string
@@ -436,6 +470,15 @@ components:
         description:
           type: string
           maxLength: 1024
+        connectorId:
+          type: string
+          minLength: 1
+          maxLength: 32
+        config:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 512
 
     UpdatePlatformReq:
       type: object
@@ -447,6 +490,16 @@ components:
         description:
           type: string
           maxLength: 1024
+        config:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 512
+        clearSecrets:
+          type: array
+          items:
+            type: string
+            maxLength: 64
 
     Platform:
       type: object
@@ -457,6 +510,16 @@ components:
           type: string
         description:
           type: string
+        connectorId:
+          type: string
+        config:
+          type: object
+          additionalProperties:
+            type: string
+        secretState:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/SecretFieldState"
 
     PlatformPage:
       type: object

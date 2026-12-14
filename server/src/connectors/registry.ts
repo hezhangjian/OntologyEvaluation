@@ -1,7 +1,14 @@
-import type { Connector, ConnectorPage } from '@ontology-evaluation/api/types';
+import type {
+  Connector,
+  ConnectorConfigField,
+  ConnectorPage,
+} from '@ontology-evaluation/api/types';
 import { builtinConnectors } from './builtin/index.js';
 import { customConnectors } from './custom/index.js';
-import type { ConnectorDefinition } from './sdk.js';
+import type {
+  ConnectorConfigFieldDefinition,
+  ConnectorDefinition,
+} from './sdk.js';
 
 function buildConnectorMap(
   definitions: readonly ConnectorDefinition[],
@@ -16,6 +23,27 @@ function buildConnectorMap(
   return map;
 }
 
+function toPublicConfigField(
+  field: ConnectorConfigFieldDefinition,
+): ConnectorConfigField {
+  return {
+    key: field.key,
+    label: field.label,
+    type: field.type,
+    required: Boolean(field.required),
+    ...(field.placeholder ? { placeholder: field.placeholder } : {}),
+  };
+}
+
+function toPublicConnector(definition: ConnectorDefinition): Connector {
+  return {
+    id: definition.id,
+    name: definition.name,
+    description: definition.description,
+    configFields: (definition.configFields ?? []).map(toPublicConfigField),
+  };
+}
+
 const connectorMap = buildConnectorMap([
   ...builtinConnectors,
   ...customConnectors,
@@ -23,12 +51,12 @@ const connectorMap = buildConnectorMap([
 
 const orderedConnectors: readonly Connector[] = Array.from(
   connectorMap.values(),
-  (definition) => ({
-    id: definition.id,
-    name: definition.name,
-    description: definition.description,
-  }),
+  toPublicConnector,
 );
+
+export function getConnectorDefinition(id: string): ConnectorDefinition | null {
+  return connectorMap.get(id) ?? null;
+}
 
 export function listConnectors(limit: number, offset: number): ConnectorPage {
   return {
@@ -41,12 +69,5 @@ export function listConnectors(limit: number, offset: number): ConnectorPage {
 
 export function getConnector(id: string): Connector | null {
   const definition = connectorMap.get(id);
-  if (!definition) {
-    return null;
-  }
-  return {
-    id: definition.id,
-    name: definition.name,
-    description: definition.description,
-  };
+  return definition ? toPublicConnector(definition) : null;
 }

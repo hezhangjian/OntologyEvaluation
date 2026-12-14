@@ -3,6 +3,20 @@ export type LocaleResource<T> = {
 };
 
 export const enUS = {
+  connectorFields: {
+    labels: {
+      apiKey: "API Key",
+      baseUrl: "Base URL",
+      endpoint: "Endpoint",
+      projectId: "Project ID",
+      workspaceId: "Workspace ID",
+    },
+    placeholders: {
+      apiKey: "Enter API key",
+      projectId: "Enter project ID",
+      workspaceId: "Enter workspace ID",
+    },
+  },
   connectors: {
     count: "{{count}} connectors",
     empty: "No connectors available.",
@@ -54,6 +68,9 @@ export const enUS = {
   },
   platforms: {
     cancel: "Cancel",
+    configSectionTitle: "Connection Parameters",
+    connectorLabel: "Connector",
+    connectorRequired: "Please select a connector.",
     count: "{{count}} platforms",
     createAction: "New Platform",
     createTitle: "New Platform",
@@ -65,16 +82,26 @@ export const enUS = {
     editAction: "Edit",
     editTitle: "Edit Platform",
     empty: "No platforms yet.",
+    fieldInvalidUrl: "{{label}} must be a valid HTTP or HTTPS URL.",
+    fieldRequired: "Please enter {{label}}.",
+    hideSecret: "Hide value",
     loadError: "Failed to load platforms. Please ensure the server is running.",
     loading: "Loading platforms...",
     nameLabel: "Name",
     namePlaceholder: "Enter platform name",
     nameRequired: "Please enter a platform name.",
     noDescription: "No description",
+    optionalTag: "Optional",
     retry: "Retry",
     save: "Save",
     saveError: "Failed to save platform.",
     saving: "Saving...",
+    secretClear: "Clear",
+    secretClearedHint: "Stored value will be removed when saved.",
+    secretConfigured: "Configured",
+    secretKeepPlaceholder: "Leave blank to keep the current value",
+    secretUndoClear: "Keep existing",
+    showSecret: "Show value",
   },
   sidebar: {
     collapse: "Collapse sidebar",
@@ -140,6 +167,20 @@ export const enUS = {
 } as const;
 
 export const zhCN: LocaleResource<typeof enUS> = {
+  connectorFields: {
+    labels: {
+      apiKey: "API Key",
+      baseUrl: "Base URL",
+      endpoint: "服务地址",
+      projectId: "项目 ID",
+      workspaceId: "工作空间 ID",
+    },
+    placeholders: {
+      apiKey: "输入 API Key",
+      projectId: "输入项目 ID",
+      workspaceId: "输入工作空间 ID",
+    },
+  },
   connectors: {
     count: "共 {{count}} 个连接器",
     empty: "暂无可用连接器",
@@ -191,6 +232,9 @@ export const zhCN: LocaleResource<typeof enUS> = {
   },
   platforms: {
     cancel: "取消",
+    configSectionTitle: "连接参数",
+    connectorLabel: "连接器",
+    connectorRequired: "请选择连接器。",
     count: "共 {{count}} 个平台",
     createAction: "新建平台",
     createTitle: "新建平台",
@@ -202,16 +246,26 @@ export const zhCN: LocaleResource<typeof enUS> = {
     editAction: "编辑",
     editTitle: "编辑平台",
     empty: "暂无平台",
+    fieldInvalidUrl: "{{label}} 需为有效的 HTTP 或 HTTPS 地址。",
+    fieldRequired: "请填写 {{label}}。",
+    hideSecret: "隐藏内容",
     loadError: "加载平台列表失败，请确认后端服务已启动。",
     loading: "正在加载平台...",
     nameLabel: "名称",
     namePlaceholder: "输入平台名称",
     nameRequired: "请输入平台名称。",
     noDescription: "暂无描述",
+    optionalTag: "可选",
     retry: "重试",
     save: "保存",
     saveError: "保存平台失败。",
     saving: "保存中...",
+    secretClear: "清除",
+    secretClearedHint: "保存后将清除已配置的值。",
+    secretConfigured: "已配置",
+    secretKeepPlaceholder: "留空以保持当前值不变",
+    secretUndoClear: "保留原值",
+    showSecret: "显示内容",
   },
   sidebar: {
     collapse: "收起侧边栏",
