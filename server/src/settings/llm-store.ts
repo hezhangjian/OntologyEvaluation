@@ -16,7 +16,7 @@ export interface StoredLlmSettings {
   timeoutSeconds: number;
 }
 
-export const systemSettings = sqliteTable('system_settings', {
+export const systemSetting = sqliteTable('system_setting', {
   key: text('key').primaryKey(),
   value: text('value', { mode: 'json' }).$type<StoredLlmSettings>().notNull(),
   updatedAt: text('updated_at').notNull(),
@@ -33,9 +33,9 @@ const DEFAULT_LLM_SETTINGS: StoredLlmSettings = {
   timeoutSeconds: 120,
 };
 
-export function ensureSystemSettingsTable(db: AppDatabase): void {
+export function ensureSystemSettingTable(db: AppDatabase): void {
   db.$client.exec(`
-    CREATE TABLE IF NOT EXISTS system_settings (
+    CREATE TABLE IF NOT EXISTS system_setting (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -77,9 +77,9 @@ export function toPublicLlmSettings(stored: StoredLlmSettings): LlmSettings {
 
 export function readStoredLlmSettings(db: AppDatabase): StoredLlmSettings {
   const row = db
-    .select({ value: systemSettings.value })
-    .from(systemSettings)
-    .where(eq(systemSettings.key, LLM_SETTING_KEY))
+    .select({ value: systemSetting.value })
+    .from(systemSetting)
+    .where(eq(systemSetting.key, LLM_SETTING_KEY))
     .get();
 
   return row ? row.value : { ...DEFAULT_LLM_SETTINGS };
@@ -113,10 +113,10 @@ export function saveLlmSettings(
   };
   const updatedAt = new Date().toISOString();
 
-  db.insert(systemSettings)
+  db.insert(systemSetting)
     .values({ key: LLM_SETTING_KEY, value: next, updatedAt })
     .onConflictDoUpdate({
-      target: systemSettings.key,
+      target: systemSetting.key,
       set: { value: next, updatedAt },
     })
     .run();

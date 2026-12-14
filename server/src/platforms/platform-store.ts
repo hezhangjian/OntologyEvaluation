@@ -18,8 +18,8 @@ import {
   type StoredPlatform,
 } from './platform-config.js';
 
-export const platforms = sqliteTable(
-  'platforms',
+export const platform = sqliteTable(
+  'platform',
   {
     id: text('id').primaryKey(),
     name: text('name').notNull(),
@@ -30,16 +30,16 @@ export const platforms = sqliteTable(
     updatedAt: text('updated_at').notNull(),
   },
   (table) => [
-    index('idx_platforms_updated_at').on(table.updatedAt),
-    index('idx_platforms_connector_id').on(table.connectorId),
+    index('idx_platform_updated_at_id').on(table.updatedAt, table.id),
+    index('idx_platform_connector_id').on(table.connectorId),
   ],
 );
 
-type PlatformRow = typeof platforms.$inferSelect;
+type PlatformRow = typeof platform.$inferSelect;
 
-export function ensurePlatformsTable(db: AppDatabase): void {
+export function ensurePlatformTable(db: AppDatabase): void {
   db.$client.exec(`
-    CREATE TABLE IF NOT EXISTS platforms (
+    CREATE TABLE IF NOT EXISTS platform (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '',
@@ -52,10 +52,10 @@ export function ensurePlatformsTable(db: AppDatabase): void {
         (connector_id IS NOT NULL AND config IS NOT NULL)
       )
     );
-    CREATE INDEX IF NOT EXISTS idx_platforms_updated_at
-      ON platforms (updated_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_platforms_connector_id
-      ON platforms (connector_id);
+    CREATE INDEX IF NOT EXISTS idx_platform_updated_at_id
+      ON platform (updated_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_platform_connector_id
+      ON platform (connector_id);
   `);
 }
 
@@ -75,7 +75,7 @@ export function getStoredPlatform(
   db: AppDatabase,
   id: string,
 ): StoredPlatform | null {
-  const row = db.select().from(platforms).where(eq(platforms.id, id)).get();
+  const row = db.select().from(platform).where(eq(platform.id, id)).get();
   return row ? toStoredPlatform(row) : null;
 }
 
@@ -84,11 +84,11 @@ export function listPlatforms(
   limit: number,
   offset: number,
 ): PlatformPage {
-  const totalRow = db.select({ total: count() }).from(platforms).get();
+  const totalRow = db.select({ total: count() }).from(platform).get();
   const rows = db
     .select()
-    .from(platforms)
-    .orderBy(desc(platforms.updatedAt), desc(platforms.id))
+    .from(platform)
+    .orderBy(desc(platform.updatedAt), desc(platform.id))
     .limit(limit)
     .offset(offset)
     .all();
@@ -116,7 +116,7 @@ export function createPlatform(
   const binding = buildCreatedConnectorBinding(req);
   const now = new Date().toISOString();
 
-  db.insert(platforms)
+  db.insert(platform)
     .values({
       id,
       name,
@@ -137,7 +137,7 @@ export function updatePlatform(
   req: UpdatePlatformReq,
 ): Platform | null {
   return db.transaction((tx) => {
-    const row = tx.select().from(platforms).where(eq(platforms.id, id)).get();
+    const row = tx.select().from(platform).where(eq(platform.id, id)).get();
     if (!row) {
       return null;
     }
@@ -151,7 +151,7 @@ export function updatePlatform(
     const binding = buildUpdatedConnectorBinding(current, req);
     const updatedAt = new Date().toISOString();
 
-    tx.update(platforms)
+    tx.update(platform)
       .set({
         name,
         description,
@@ -159,7 +159,7 @@ export function updatePlatform(
         config: binding.config,
         updatedAt,
       })
-      .where(eq(platforms.id, id))
+      .where(eq(platform.id, id))
       .run();
 
     return toPublicPlatform({ id, name, description, ...binding });
@@ -167,6 +167,6 @@ export function updatePlatform(
 }
 
 export function deletePlatform(db: AppDatabase, id: string): boolean {
-  const result = db.delete(platforms).where(eq(platforms.id, id)).run();
+  const result = db.delete(platform).where(eq(platform.id, id)).run();
   return result.changes > 0;
 }

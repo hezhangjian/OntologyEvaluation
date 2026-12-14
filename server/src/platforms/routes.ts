@@ -8,7 +8,7 @@ import { PlatformConfigValidationError } from './platform-config.js';
 import {
   createPlatform,
   deletePlatform,
-  ensurePlatformsTable,
+  ensurePlatformTable,
   getPlatform,
   listPlatforms,
   updatePlatform,
@@ -96,7 +96,7 @@ const updatePlatformBodySchema = {
 export async function registerPlatformRoutes(
   app: FastifyInstance,
 ): Promise<void> {
-  ensurePlatformsTable(app.db);
+  ensurePlatformTable(app.db);
 
   app.get<{ Querystring: { limit: number; offset: number } }>(
     '/api/v1/platforms',

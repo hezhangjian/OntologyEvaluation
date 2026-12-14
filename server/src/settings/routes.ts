@@ -10,7 +10,7 @@ import {
   UpstreamLlmModelsError,
 } from './llm-models.js';
 import {
-  ensureSystemSettingsTable,
+  ensureSystemSettingTable,
   isValidHttpUrl,
   readLlmSettings,
   readStoredLlmSettings,
@@ -47,7 +47,7 @@ const listLlmModelsBodySchema = {
 export async function registerSettingsRoutes(
   app: FastifyInstance,
 ): Promise<void> {
-  ensureSystemSettingsTable(app.db);
+  ensureSystemSettingTable(app.db);
 
   app.get('/api/v1/settings/llm', async () => readLlmSettings(app.db));
 
