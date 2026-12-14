@@ -553,7 +553,6 @@ components:
       type: object
       required:
         - name
-        - connectorId
       properties:
         name:
           type: string
@@ -581,6 +580,10 @@ components:
         description:
           type: string
           maxLength: 1024
+        connectorId:
+          $ref: "#/components/schemas/ConnectorId"
+        clearConnector:
+          type: boolean
         autoOntologyConfig:
           $ref: "#/components/schemas/UpdateAutoOntologyConfigReq"
         dataArtsConfig:

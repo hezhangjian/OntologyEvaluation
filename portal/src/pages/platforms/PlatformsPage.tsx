@@ -12,13 +12,16 @@ import {
   type Connector,
   type Platform,
 } from "@ontology-evaluation/api/types";
-import { Pencil, Plug, Plus, Server, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Server, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Select, type SelectOption } from "@/components/select/Select";
 import {
   UrlApiKeyConfigFields,
   type UrlApiKeyFormValue,
 } from "./UrlApiKeyConfigFields";
 import "./PlatformsPage.css";
+
+type ConnectorSelection = "" | ConnectorId;
 
 interface DataArtsFormValue {
   endpoint: string;
@@ -28,9 +31,10 @@ interface DataArtsFormValue {
 
 interface PlatformDraft {
   id?: string;
+  initialConnectorId: ConnectorSelection;
   name: string;
   description: string;
-  connectorId: ConnectorId;
+  connectorId: ConnectorSelection;
   autoOntology: UrlApiKeyFormValue;
   dataArts: DataArtsFormValue;
   semantica: UrlApiKeyFormValue;
@@ -49,6 +53,12 @@ const DEFAULT_DATAARTS_FORM: DataArtsFormValue = {
   projectId: "",
   workspaceId: "",
 };
+
+const FALLBACK_CONNECTORS: readonly { id: ConnectorId; name: string }[] = [
+  { id: ConnectorId.autoontology, name: "AutoOntology" },
+  { id: ConnectorId.dataarts, name: "DataArts" },
+  { id: ConnectorId.semantica, name: "Semantica" },
+];
 
 function isValidHttpUrl(value: string): boolean {
   try {
@@ -98,6 +108,9 @@ export function PlatformsPage() {
 
   const connectorNameById = useMemo(() => {
     const map = new Map<string, string>();
+    for (const item of FALLBACK_CONNECTORS) {
+      map.set(item.id, item.name);
+    }
     for (const connector of connectors) {
       if (connector.id) {
         map.set(connector.id, connector.name ?? connector.id);
@@ -105,6 +118,24 @@ export function PlatformsPage() {
     }
     return map;
   }, [connectors]);
+
+  const connectorOptions = useMemo<readonly SelectOption<ConnectorSelection>[]>(
+    () => {
+      const source = connectors.length > 0 ? connectors : FALLBACK_CONNECTORS;
+      return [
+        { label: t("platforms.connectorNone"), muted: true, value: "" },
+        ...source
+          .filter((item): item is { id: ConnectorId; name?: string } =>
+            Boolean(item.id),
+          )
+          .map((item) => ({
+            label: item.name ?? item.id,
+            value: item.id,
+          })),
+      ];
+    },
+    [connectors, t],
+  );
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -130,13 +161,12 @@ export function PlatformsPage() {
   }, [loadData]);
 
   const openCreate = () => {
-    const defaultConnectorId =
-      connectors[0]?.id ?? ConnectorId.autoontology;
     setFormError(null);
     setDraft({
+      initialConnectorId: "",
       name: "",
       description: "",
-      connectorId: defaultConnectorId,
+      connectorId: "",
       autoOntology: { ...DEFAULT_URL_API_KEY_FORM },
       dataArts: { ...DEFAULT_DATAARTS_FORM },
       semantica: { ...DEFAULT_URL_API_KEY_FORM },
@@ -144,12 +174,14 @@ export function PlatformsPage() {
   };
 
   const openEdit = (platform: Platform) => {
+    const connectorId: ConnectorSelection = platform.connectorId ?? "";
     setFormError(null);
     setDraft({
       id: platform.id,
+      initialConnectorId: connectorId,
       name: platform.name ?? "",
       description: platform.description ?? "",
-      connectorId: platform.connectorId ?? ConnectorId.autoontology,
+      connectorId,
       autoOntology: {
         baseUrl: platform.autoOntologyConfig?.baseUrl ?? "",
         apiKey: "",
@@ -193,6 +225,31 @@ export function PlatformsPage() {
 
     const description = draft.description.trim();
 
+    if (draft.connectorId === "") {
+      setSaving(true);
+      setFormError(null);
+      try {
+        if (draft.id) {
+          await updatePlatform(draft.id, {
+            name,
+            description,
+            ...(draft.initialConnectorId !== ""
+              ? { clearConnector: true }
+              : {}),
+          });
+        } else {
+          await createPlatform({ name, description });
+        }
+        setDraft(null);
+        await loadData();
+      } catch (err) {
+        setFormError(extractErrorMessage(err, t("platforms.saveError")));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     if (draft.connectorId === ConnectorId.autoontology) {
       const baseUrl = draft.autoOntology.baseUrl.trim();
       const apiKey = draft.autoOntology.apiKey.trim();
@@ -208,6 +265,7 @@ export function PlatformsPage() {
           await updatePlatform(draft.id, {
             name,
             description,
+            connectorId: ConnectorId.autoontology,
             autoOntologyConfig: {
               baseUrl,
               apiKey: draft.autoOntology.clearApiKey
@@ -263,6 +321,7 @@ export function PlatformsPage() {
           await updatePlatform(draft.id, {
             name,
             description,
+            connectorId: ConnectorId.dataarts,
             dataArtsConfig,
           });
         } else {
@@ -297,6 +356,7 @@ export function PlatformsPage() {
         await updatePlatform(draft.id, {
           name,
           description,
+          connectorId: ConnectorId.semantica,
           semanticaConfig: {
             baseUrl,
             apiKey: draft.semantica.clearApiKey
@@ -395,6 +455,9 @@ export function PlatformsPage() {
                 platform.connectorId)
               : "";
             const primaryAddress = resolvePrimaryAddress(platform);
+            const subtitle = [connectorTitle, primaryAddress]
+              .filter(Boolean)
+              .join(" · ");
 
             return (
               <li className="platform-card" key={platform.id}>
@@ -403,9 +466,22 @@ export function PlatformsPage() {
                     <span className="platform-card-icon">
                       <Server aria-hidden="true" size={15} />
                     </span>
-                    <span className="platform-card-name" title={platform.name}>
-                      {platform.name}
-                    </span>
+                    <div className="platform-card-titles">
+                      <span
+                        className="platform-card-name"
+                        title={platform.name}
+                      >
+                        {platform.name}
+                      </span>
+                      {subtitle && (
+                        <span
+                          className="platform-card-subtitle"
+                          title={subtitle}
+                        >
+                          {subtitle}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="platform-card-actions">
                     <button
@@ -428,23 +504,6 @@ export function PlatformsPage() {
                     </button>
                   </div>
                 </div>
-
-                {connectorTitle && (
-                  <div className="platform-card-meta">
-                    <span className="platform-card-connector">
-                      <Plug aria-hidden="true" size={11} />
-                      <span>{connectorTitle}</span>
-                    </span>
-                    {primaryAddress && (
-                      <span
-                        className="platform-card-endpoint"
-                        title={primaryAddress}
-                      >
-                        {primaryAddress}
-                      </span>
-                    )}
-                  </div>
-                )}
 
                 <p
                   className={
@@ -517,149 +576,7 @@ export function PlatformsPage() {
 
               <label className="platforms-field">
                 <span className="platforms-label">
-                  {t("platforms.connectorLabel")}
-                </span>
-                <select
-                  className="platforms-input"
-                  disabled={saving || Boolean(draft.id)}
-                  onChange={(event) => {
-                    setFormError(null);
-                    setDraft({
-                      ...draft,
-                      connectorId: event.target.value as ConnectorId,
-                    });
-                  }}
-                  required
-                  value={draft.connectorId}
-                >
-                  {(connectors.length > 0
-                    ? connectors
-                    : [
-                        { id: ConnectorId.autoontology, name: "AutoOntology" },
-                        { id: ConnectorId.dataarts, name: "DataArts" },
-                        { id: ConnectorId.semantica, name: "Semantica" },
-                      ]
-                  ).map((connector) => (
-                    <option key={connector.id} value={connector.id}>
-                      {connector.name ?? connector.id}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <div className="platforms-config-section">
-                <div className="platforms-config-title">
-                  {t("platforms.configSectionTitle")}
-                </div>
-
-                {draft.connectorId === ConnectorId.autoontology && (
-                  <UrlApiKeyConfigFields
-                    baseUrlPlaceholder="http://localhost:3001"
-                    disabled={saving}
-                    idPrefix="autoontology"
-                    onChange={(autoOntology) =>
-                      setDraft({ ...draft, autoOntology })
-                    }
-                    value={draft.autoOntology}
-                  />
-                )}
-
-                {draft.connectorId === ConnectorId.dataarts && (
-                  <>
-                    <label className="platforms-field">
-                      <span className="platforms-label">
-                        {t("platforms.endpointLabel")}
-                      </span>
-                      <input
-                        autoComplete="off"
-                        className="platforms-input"
-                        disabled={saving}
-                        maxLength={512}
-                        onChange={(event) =>
-                          setDraft({
-                            ...draft,
-                            dataArts: {
-                              ...draft.dataArts,
-                              endpoint: event.target.value,
-                            },
-                          })
-                        }
-                        placeholder="https://dataarts.cn-north-4.myhuaweicloud.com"
-                        required
-                        type="url"
-                        value={draft.dataArts.endpoint}
-                      />
-                    </label>
-
-                    <label className="platforms-field">
-                      <span className="platforms-label">
-                        {t("platforms.projectIdLabel")}
-                      </span>
-                      <input
-                        autoComplete="off"
-                        className="platforms-input"
-                        disabled={saving}
-                        maxLength={64}
-                        onChange={(event) =>
-                          setDraft({
-                            ...draft,
-                            dataArts: {
-                              ...draft.dataArts,
-                              projectId: event.target.value,
-                            },
-                          })
-                        }
-                        placeholder={t("platforms.projectIdPlaceholder")}
-                        required
-                        value={draft.dataArts.projectId}
-                      />
-                    </label>
-
-                    <label className="platforms-field">
-                      <span className="platforms-label">
-                        {t("platforms.workspaceIdLabel")}
-                      </span>
-                      <input
-                        autoComplete="off"
-                        className="platforms-input"
-                        disabled={saving}
-                        maxLength={64}
-                        onChange={(event) =>
-                          setDraft({
-                            ...draft,
-                            dataArts: {
-                              ...draft.dataArts,
-                              workspaceId: event.target.value,
-                            },
-                          })
-                        }
-                        placeholder={t("platforms.workspaceIdPlaceholder")}
-                        required
-                        value={draft.dataArts.workspaceId}
-                      />
-                    </label>
-                  </>
-                )}
-
-                {draft.connectorId === ConnectorId.semantica && (
-                  <UrlApiKeyConfigFields
-                    baseUrlPlaceholder="http://localhost:8000"
-                    disabled={saving}
-                    idPrefix="semantica"
-                    onChange={(semantica) =>
-                      setDraft({ ...draft, semantica })
-                    }
-                    value={draft.semantica}
-                  />
-                )}
-              </div>
-
-              <label className="platforms-field">
-                <span className="platforms-label">
-                  <span>{t("platforms.descriptionLabel")}</span>
-                  <span className="platforms-optional-tag">
-                    ({t("platforms.optionalTag")})
-                  </span>
+                  {t("platforms.descriptionLabel")}
                 </span>
                 <textarea
                   className="platforms-textarea"
@@ -672,6 +589,134 @@ export function PlatformsPage() {
                   value={draft.description}
                 />
               </label>
+
+              <div className="platforms-connector-group">
+                <div className="platforms-field">
+                  <label
+                    className="platforms-label"
+                    htmlFor="platform-connector-select"
+                  >
+                    {t("platforms.connectorLabel")}
+                  </label>
+                  <Select
+                    disabled={saving}
+                    id="platform-connector-select"
+                    onChange={(nextConnectorId) => {
+                      setFormError(null);
+                      setDraft({ ...draft, connectorId: nextConnectorId });
+                    }}
+                    options={connectorOptions}
+                    value={draft.connectorId}
+                  />
+                </div>
+
+                {draft.connectorId !== "" && (
+                  <div className="platforms-connector-params">
+                    {draft.connectorId === ConnectorId.autoontology && (
+                      <UrlApiKeyConfigFields
+                        baseUrlPlaceholder="http://localhost:3001"
+                        disabled={saving}
+                        idPrefix="autoontology"
+                        onChange={(autoOntology) =>
+                          setDraft({ ...draft, autoOntology })
+                        }
+                        value={draft.autoOntology}
+                      />
+                    )}
+
+                    {draft.connectorId === ConnectorId.dataarts && (
+                      <>
+                        <label className="platforms-field">
+                          <span className="platforms-label">
+                            {t("platforms.endpointLabel")}
+                          </span>
+                          <input
+                            autoComplete="off"
+                            className="platforms-input"
+                            disabled={saving}
+                            maxLength={512}
+                            onChange={(event) =>
+                              setDraft({
+                                ...draft,
+                                dataArts: {
+                                  ...draft.dataArts,
+                                  endpoint: event.target.value,
+                                },
+                              })
+                            }
+                            placeholder="https://dataarts.cn-north-4.myhuaweicloud.com"
+                            required
+                            type="url"
+                            value={draft.dataArts.endpoint}
+                          />
+                        </label>
+
+                        <div className="platforms-field-row">
+                          <label className="platforms-field">
+                            <span className="platforms-label">
+                              {t("platforms.projectIdLabel")}
+                            </span>
+                            <input
+                              autoComplete="off"
+                              className="platforms-input"
+                              disabled={saving}
+                              maxLength={64}
+                              onChange={(event) =>
+                                setDraft({
+                                  ...draft,
+                                  dataArts: {
+                                    ...draft.dataArts,
+                                    projectId: event.target.value,
+                                  },
+                                })
+                              }
+                              placeholder={t("platforms.projectIdPlaceholder")}
+                              required
+                              value={draft.dataArts.projectId}
+                            />
+                          </label>
+
+                          <label className="platforms-field">
+                            <span className="platforms-label">
+                              {t("platforms.workspaceIdLabel")}
+                            </span>
+                            <input
+                              autoComplete="off"
+                              className="platforms-input"
+                              disabled={saving}
+                              maxLength={64}
+                              onChange={(event) =>
+                                setDraft({
+                                  ...draft,
+                                  dataArts: {
+                                    ...draft.dataArts,
+                                    workspaceId: event.target.value,
+                                  },
+                                })
+                              }
+                              placeholder={t("platforms.workspaceIdPlaceholder")}
+                              required
+                              value={draft.dataArts.workspaceId}
+                            />
+                          </label>
+                        </div>
+                      </>
+                    )}
+
+                    {draft.connectorId === ConnectorId.semantica && (
+                      <UrlApiKeyConfigFields
+                        baseUrlPlaceholder="http://localhost:8000"
+                        disabled={saving}
+                        idPrefix="semantica"
+                        onChange={(semantica) =>
+                          setDraft({ ...draft, semantica })
+                        }
+                        value={draft.semantica}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
 
               <div className="platforms-modal-actions">
                 <button

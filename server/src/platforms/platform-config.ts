@@ -31,6 +31,11 @@ export type StoredPlatform =
   | {
       name: string;
       description: string;
+      connectorId?: undefined;
+    }
+  | {
+      name: string;
+      description: string;
       connectorId: 'autoontology';
       autoOntologyConfig: StoredAutoOntologyConfig;
     }
@@ -67,8 +72,8 @@ function maskSecret(value: string): string {
   return `${trimmed.slice(0, 4)}****${trimmed.slice(-4)}`;
 }
 
-function requireHttpUrl(raw: string, fieldName: string): string {
-  const trimmed = raw.trim();
+function requireHttpUrl(raw: string | undefined, fieldName: string): string {
+  const trimmed = (raw ?? '').trim();
   if (!trimmed || !isValidHttpUrl(trimmed)) {
     throw new PlatformConfigValidationError(
       `${fieldName} must be a valid HTTP or HTTPS URL.`,
@@ -77,8 +82,8 @@ function requireHttpUrl(raw: string, fieldName: string): string {
   return trimmed;
 }
 
-function requireNonEmpty(raw: string, fieldName: string): string {
-  const trimmed = raw.trim();
+function requireNonEmpty(raw: string | undefined, fieldName: string): string {
+  const trimmed = (raw ?? '').trim();
   if (!trimmed) {
     throw new PlatformConfigValidationError(`${fieldName} is required.`);
   }
@@ -105,6 +110,15 @@ export function buildCreatedPlatformData(
 ): StoredPlatform {
   const name = req.name.trim();
   const description = (req.description ?? '').trim();
+
+  if (!req.connectorId) {
+    if (req.autoOntologyConfig || req.dataArtsConfig || req.semanticaConfig) {
+      throw new PlatformConfigValidationError(
+        'Connector configuration requires connectorId.',
+      );
+    }
+    return { name, description };
+  }
 
   switch (req.connectorId) {
     case 'autoontology': {
@@ -197,13 +211,41 @@ export function buildUpdatedPlatformData(
       ? req.description.trim()
       : current.description;
 
-  switch (current.connectorId) {
+  if (req.clearConnector) {
+    if (req.connectorId) {
+      throw new PlatformConfigValidationError(
+        'Cannot specify both connectorId and clearConnector.',
+      );
+    }
+    if (req.autoOntologyConfig || req.dataArtsConfig || req.semanticaConfig) {
+      throw new PlatformConfigValidationError(
+        'Cannot provide connector configuration when clearing connector.',
+      );
+    }
+    return { name, description };
+  }
+
+  const targetConnectorId = req.connectorId ?? current.connectorId;
+  if (!targetConnectorId) {
+    if (req.autoOntologyConfig || req.dataArtsConfig || req.semanticaConfig) {
+      throw new PlatformConfigValidationError(
+        'Connector configuration requires connectorId.',
+      );
+    }
+    return { name, description };
+  }
+
+  switch (targetConnectorId) {
     case 'autoontology': {
       if (req.dataArtsConfig || req.semanticaConfig) {
         throw new PlatformConfigValidationError(
           'Only autoOntologyConfig is allowed for an autoontology platform.',
         );
       }
+      const existing =
+        current.connectorId === 'autoontology'
+          ? current.autoOntologyConfig
+          : undefined;
       const patch = req.autoOntologyConfig;
       return {
         name,
@@ -211,11 +253,11 @@ export function buildUpdatedPlatformData(
         connectorId: 'autoontology',
         autoOntologyConfig: {
           baseUrl:
-            patch?.baseUrl !== undefined
-              ? requireHttpUrl(patch.baseUrl, 'autoOntologyConfig.baseUrl')
-              : current.autoOntologyConfig.baseUrl,
+            patch?.baseUrl !== undefined || !existing
+              ? requireHttpUrl(patch?.baseUrl, 'autoOntologyConfig.baseUrl')
+              : existing.baseUrl,
           apiKey: resolveUpdatedSecret(
-            current.autoOntologyConfig.apiKey,
+            existing?.apiKey ?? '',
             patch?.apiKey,
             patch?.clearApiKey,
           ),
@@ -229,6 +271,8 @@ export function buildUpdatedPlatformData(
           'Only dataArtsConfig is allowed for a dataarts platform.',
         );
       }
+      const existing =
+        current.connectorId === 'dataarts' ? current.dataArtsConfig : undefined;
       const patch = req.dataArtsConfig;
       return {
         name,
@@ -236,17 +280,20 @@ export function buildUpdatedPlatformData(
         connectorId: 'dataarts',
         dataArtsConfig: {
           endpoint:
-            patch?.endpoint !== undefined
-              ? requireHttpUrl(patch.endpoint, 'dataArtsConfig.endpoint')
-              : current.dataArtsConfig.endpoint,
+            patch?.endpoint !== undefined || !existing
+              ? requireHttpUrl(patch?.endpoint, 'dataArtsConfig.endpoint')
+              : existing.endpoint,
           projectId:
-            patch?.projectId !== undefined
-              ? requireNonEmpty(patch.projectId, 'dataArtsConfig.projectId')
-              : current.dataArtsConfig.projectId,
+            patch?.projectId !== undefined || !existing
+              ? requireNonEmpty(patch?.projectId, 'dataArtsConfig.projectId')
+              : existing.projectId,
           workspaceId:
-            patch?.workspaceId !== undefined
-              ? requireNonEmpty(patch.workspaceId, 'dataArtsConfig.workspaceId')
-              : current.dataArtsConfig.workspaceId,
+            patch?.workspaceId !== undefined || !existing
+              ? requireNonEmpty(
+                  patch?.workspaceId,
+                  'dataArtsConfig.workspaceId',
+                )
+              : existing.workspaceId,
         },
       };
     }
@@ -257,6 +304,10 @@ export function buildUpdatedPlatformData(
           'Only semanticaConfig is allowed for a semantica platform.',
         );
       }
+      const existing =
+        current.connectorId === 'semantica'
+          ? current.semanticaConfig
+          : undefined;
       const patch = req.semanticaConfig;
       return {
         name,
@@ -264,11 +315,11 @@ export function buildUpdatedPlatformData(
         connectorId: 'semantica',
         semanticaConfig: {
           baseUrl:
-            patch?.baseUrl !== undefined
-              ? requireHttpUrl(patch.baseUrl, 'semanticaConfig.baseUrl')
-              : current.semanticaConfig.baseUrl,
+            patch?.baseUrl !== undefined || !existing
+              ? requireHttpUrl(patch?.baseUrl, 'semanticaConfig.baseUrl')
+              : existing.baseUrl,
           apiKey: resolveUpdatedSecret(
-            current.semanticaConfig.apiKey,
+            existing?.apiKey ?? '',
             patch?.apiKey,
             patch?.clearApiKey,
           ),
@@ -279,6 +330,14 @@ export function buildUpdatedPlatformData(
 }
 
 export function toPublicPlatform(id: string, data: StoredPlatform): Platform {
+  if (!data.connectorId) {
+    return {
+      id,
+      name: data.name,
+      description: data.description,
+    };
+  }
+
   switch (data.connectorId) {
     case 'autoontology':
       return {

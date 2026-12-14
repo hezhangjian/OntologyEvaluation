@@ -70,7 +70,7 @@ const updateDataArtsConfigSchema = {
 const createPlatformBodySchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['name', 'connectorId'],
+  required: ['name'],
   properties: {
     ...platformIdentityFields,
     connectorId: { type: 'string', enum: Object.values(ConnectorId) },
@@ -85,6 +85,8 @@ const updatePlatformBodySchema = {
   additionalProperties: false,
   properties: {
     ...platformIdentityFields,
+    connectorId: { type: 'string', enum: Object.values(ConnectorId) },
+    clearConnector: { type: 'boolean' },
     autoOntologyConfig: updateUrlApiKeyConfigSchema,
     dataArtsConfig: updateDataArtsConfigSchema,
     semanticaConfig: updateUrlApiKeyConfigSchema,

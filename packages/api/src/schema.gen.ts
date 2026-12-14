@@ -161,7 +161,7 @@ export interface CreatePlatformReq {
   name: string;
   /** @maxLength 1024 */
   description?: string;
-  connectorId: ConnectorId;
+  connectorId?: ConnectorId;
   autoOntologyConfig?: CreateAutoOntologyConfigReq;
   dataArtsConfig?: CreateDataArtsConfigReq;
   semanticaConfig?: CreateSemanticaConfigReq;
@@ -175,6 +175,8 @@ export interface UpdatePlatformReq {
   name?: string;
   /** @maxLength 1024 */
   description?: string;
+  connectorId?: ConnectorId;
+  clearConnector?: boolean;
   autoOntologyConfig?: UpdateAutoOntologyConfigReq;
   dataArtsConfig?: UpdateDataArtsConfigReq;
   semanticaConfig?: UpdateSemanticaConfigReq;

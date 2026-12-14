@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Eye, EyeOff, KeyRound } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 export interface UrlApiKeyFormValue {
@@ -28,6 +28,16 @@ export function UrlApiKeyConfigFields({
   const { t } = useTranslation();
   const [revealed, setRevealed] = useState(false);
 
+  const apiKeyPlaceholder = value.clearApiKey
+    ? t("platforms.apiKeyClearedPlaceholder")
+    : value.apiKeyConfigured
+      ? value.apiKeyMasked
+        ? t("platforms.apiKeyKeepMaskedPlaceholder", {
+            masked: value.apiKeyMasked,
+          })
+        : t("platforms.apiKeyKeepPlaceholder")
+      : t("platforms.apiKeyPlaceholder");
+
   return (
     <>
       <label className="platforms-field">
@@ -50,41 +60,27 @@ export function UrlApiKeyConfigFields({
       <div className="platforms-field">
         <div className="platforms-label-row">
           <label className="platforms-label" htmlFor={`${idPrefix}-api-key`}>
-            <span>{t("platforms.apiKeyLabel")}</span>
-            <span className="platforms-optional-tag">
-              ({t("platforms.optionalTag")})
-            </span>
+            {t("platforms.apiKeyLabel")}
           </label>
 
           {value.apiKeyConfigured && (
-            <div className="platforms-secret-meta">
-              {!value.clearApiKey && (
-                <span className="platforms-secret-badge">
-                  <KeyRound aria-hidden="true" size={11} />
-                  <span>
-                    {t("platforms.apiKeyConfigured")}
-                    {value.apiKeyMasked ? ` · ${value.apiKeyMasked}` : ""}
-                  </span>
-                </span>
-              )}
-              <button
-                className="platforms-inline-action"
-                disabled={disabled}
-                onClick={() => {
-                  const nextClear = !value.clearApiKey;
-                  onChange({
-                    ...value,
-                    clearApiKey: nextClear,
-                    apiKey: nextClear ? "" : value.apiKey,
-                  });
-                }}
-                type="button"
-              >
-                {value.clearApiKey
-                  ? t("platforms.apiKeyUndoClear")
-                  : t("platforms.apiKeyClear")}
-              </button>
-            </div>
+            <button
+              className="platforms-inline-action"
+              disabled={disabled}
+              onClick={() => {
+                const nextClear = !value.clearApiKey;
+                onChange({
+                  ...value,
+                  clearApiKey: nextClear,
+                  apiKey: nextClear ? "" : value.apiKey,
+                });
+              }}
+              type="button"
+            >
+              {value.clearApiKey
+                ? t("platforms.apiKeyUndoClear")
+                : t("platforms.apiKeyClear")}
+            </button>
           )}
         </div>
 
@@ -98,11 +94,7 @@ export function UrlApiKeyConfigFields({
             onChange={(event) =>
               onChange({ ...value, apiKey: event.target.value })
             }
-            placeholder={
-              value.apiKeyConfigured && !value.clearApiKey
-                ? t("platforms.apiKeyKeepPlaceholder")
-                : t("platforms.apiKeyPlaceholder")
-            }
+            placeholder={apiKeyPlaceholder}
             type={revealed ? "text" : "password"}
             value={value.apiKey}
           />
@@ -125,12 +117,6 @@ export function UrlApiKeyConfigFields({
             )}
           </button>
         </div>
-
-        {value.clearApiKey && (
-          <p className="platforms-field-hint">
-            {t("platforms.apiKeyClearedHint")}
-          </p>
-        )}
       </div>
     </>
   );
