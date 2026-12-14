@@ -1,0 +1,122 @@
+.select {
+  position: relative;
+}
+
+.select-trigger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 36px;
+  padding: 0 34px 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--text-primary);
+  background: var(--surface-canvas);
+  font-size: 13.5px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.select-trigger:hover:not(:disabled) {
+  border-color: var(--control-hover-border);
+}
+
+.select-trigger:focus-visible,
+.select-trigger.is-open {
+  outline: none;
+  border-color: var(--text-primary);
+}
+
+.select-trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: var(--surface-control-track);
+}
+
+.select-trigger-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-trigger-label.is-muted {
+  color: var(--text-muted);
+}
+
+.select-chevron {
+  position: absolute;
+  right: 11px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 140ms ease;
+}
+
+.select-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.select-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  max-height: 240px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--surface-canvas);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 12%);
+}
+
+:root.dark .select-menu,
+:root[data-theme="dark"] .select-menu {
+  box-shadow: 0 10px 28px rgb(0 0 0 / 45%);
+}
+
+.select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 100ms ease;
+}
+
+.select-option.is-muted {
+  color: var(--text-muted);
+}
+
+.select-option.is-active,
+.select-option:hover {
+  background: var(--control-hover-bg);
+}
+
+.select-option.is-selected {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.select-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-check {
+  flex-shrink: 0;
+  color: var(--text-primary);
+}

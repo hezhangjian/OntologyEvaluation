@@ -1,20 +1,72 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ApiError,
   createPlatform,
   deletePlatform,
+  listConnectors,
   listPlatforms,
   updatePlatform,
 } from "@ontology-evaluation/api/client";
-import type { Platform } from "@ontology-evaluation/api/types";
+import {
+  ConnectorId,
+  type Connector,
+  type Platform,
+} from "@ontology-evaluation/api/types";
 import { Pencil, Plus, Server, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Select, type SelectOption } from "@/components/select/Select";
+import {
+  UrlApiKeyConfigFields,
+  type UrlApiKeyFormValue,
+} from "./UrlApiKeyConfigFields";
 import "./PlatformsPage.css";
+
+type ConnectorSelection = "" | ConnectorId;
+
+interface DataArtsFormValue {
+  endpoint: string;
+  projectId: string;
+  workspaceId: string;
+}
 
 interface PlatformDraft {
   id?: string;
+  initialConnectorId: ConnectorSelection;
   name: string;
   description: string;
+  connectorId: ConnectorSelection;
+  autoOntology: UrlApiKeyFormValue;
+  dataArts: DataArtsFormValue;
+  semantica: UrlApiKeyFormValue;
+}
+
+const DEFAULT_URL_API_KEY_FORM: UrlApiKeyFormValue = {
+  baseUrl: "",
+  apiKey: "",
+  apiKeyConfigured: false,
+  apiKeyMasked: "",
+  clearApiKey: false,
+};
+
+const DEFAULT_DATAARTS_FORM: DataArtsFormValue = {
+  endpoint: "",
+  projectId: "",
+  workspaceId: "",
+};
+
+const FALLBACK_CONNECTORS: readonly { id: ConnectorId; name: string }[] = [
+  { id: ConnectorId.autoontology, name: "AutoOntology" },
+  { id: ConnectorId.dataarts, name: "DataArts" },
+  { id: ConnectorId.semantica, name: "Semantica" },
+];
+
+function isValidHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 function extractErrorMessage(error: unknown, fallback: string): string {
@@ -30,9 +82,23 @@ function extractErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+function resolvePrimaryAddress(platform: Platform): string {
+  switch (platform.connectorId) {
+    case ConnectorId.autoontology:
+      return platform.autoOntologyConfig?.baseUrl ?? "";
+    case ConnectorId.dataarts:
+      return platform.dataArtsConfig?.endpoint ?? "";
+    case ConnectorId.semantica:
+      return platform.semanticaConfig?.baseUrl ?? "";
+    default:
+      return "";
+  }
+}
+
 export function PlatformsPage() {
   const { t } = useTranslation();
   const [items, setItems] = useState<Platform[]>([]);
+  const [connectors, setConnectors] = useState<Connector[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,14 +106,49 @@ export function PlatformsPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const loadPlatforms = useCallback(async () => {
+  const connectorNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of FALLBACK_CONNECTORS) {
+      map.set(item.id, item.name);
+    }
+    for (const connector of connectors) {
+      if (connector.id) {
+        map.set(connector.id, connector.name ?? connector.id);
+      }
+    }
+    return map;
+  }, [connectors]);
+
+  const connectorOptions = useMemo<readonly SelectOption<ConnectorSelection>[]>(
+    () => {
+      const source = connectors.length > 0 ? connectors : FALLBACK_CONNECTORS;
+      return [
+        { label: t("platforms.connectorNone"), muted: true, value: "" },
+        ...source
+          .filter((item): item is { id: ConnectorId; name?: string } =>
+            Boolean(item.id),
+          )
+          .map((item) => ({
+            label: item.name ?? item.id,
+            value: item.id,
+          })),
+      ];
+    },
+    [connectors, t],
+  );
+
+  const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const page = await listPlatforms();
-      const nextItems = page.items ?? [];
+      const [platformPage, connectorPage] = await Promise.all([
+        listPlatforms(),
+        listConnectors(),
+      ]);
+      const nextItems = platformPage.items ?? [];
       setItems(nextItems);
-      setTotal(page.total ?? nextItems.length);
+      setTotal(platformPage.total ?? nextItems.length);
+      setConnectors(connectorPage.items ?? []);
     } catch (err) {
       setError(extractErrorMessage(err, t("platforms.loadError")));
     } finally {
@@ -56,20 +157,50 @@ export function PlatformsPage() {
   }, [t]);
 
   useEffect(() => {
-    void loadPlatforms();
-  }, [loadPlatforms]);
+    void loadData();
+  }, [loadData]);
 
   const openCreate = () => {
     setFormError(null);
-    setDraft({ name: "", description: "" });
+    setDraft({
+      initialConnectorId: "",
+      name: "",
+      description: "",
+      connectorId: "",
+      autoOntology: { ...DEFAULT_URL_API_KEY_FORM },
+      dataArts: { ...DEFAULT_DATAARTS_FORM },
+      semantica: { ...DEFAULT_URL_API_KEY_FORM },
+    });
   };
 
   const openEdit = (platform: Platform) => {
+    const connectorId: ConnectorSelection = platform.connectorId ?? "";
     setFormError(null);
     setDraft({
       id: platform.id,
+      initialConnectorId: connectorId,
       name: platform.name ?? "",
       description: platform.description ?? "",
+      connectorId,
+      autoOntology: {
+        baseUrl: platform.autoOntologyConfig?.baseUrl ?? "",
+        apiKey: "",
+        apiKeyConfigured: Boolean(platform.autoOntologyConfig?.apiKeyConfigured),
+        apiKeyMasked: platform.autoOntologyConfig?.apiKeyMasked ?? "",
+        clearApiKey: false,
+      },
+      dataArts: {
+        endpoint: platform.dataArtsConfig?.endpoint ?? "",
+        projectId: platform.dataArtsConfig?.projectId ?? "",
+        workspaceId: platform.dataArtsConfig?.workspaceId ?? "",
+      },
+      semantica: {
+        baseUrl: platform.semanticaConfig?.baseUrl ?? "",
+        apiKey: "",
+        apiKeyConfigured: Boolean(platform.semanticaConfig?.apiKeyConfigured),
+        apiKeyMasked: platform.semanticaConfig?.apiKeyMasked ?? "",
+        clearApiKey: false,
+      },
     });
   };
 
@@ -92,17 +223,161 @@ export function PlatformsPage() {
       return;
     }
 
+    const description = draft.description.trim();
+
+    if (draft.connectorId === "") {
+      setSaving(true);
+      setFormError(null);
+      try {
+        if (draft.id) {
+          await updatePlatform(draft.id, {
+            name,
+            description,
+            ...(draft.initialConnectorId !== ""
+              ? { clearConnector: true }
+              : {}),
+          });
+        } else {
+          await createPlatform({ name, description });
+        }
+        setDraft(null);
+        await loadData();
+      } catch (err) {
+        setFormError(extractErrorMessage(err, t("platforms.saveError")));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    if (draft.connectorId === ConnectorId.autoontology) {
+      const baseUrl = draft.autoOntology.baseUrl.trim();
+      const apiKey = draft.autoOntology.apiKey.trim();
+      if (!isValidHttpUrl(baseUrl)) {
+        setFormError(t("platforms.baseUrlInvalid"));
+        return;
+      }
+
+      setSaving(true);
+      setFormError(null);
+      try {
+        if (draft.id) {
+          await updatePlatform(draft.id, {
+            name,
+            description,
+            connectorId: ConnectorId.autoontology,
+            autoOntologyConfig: {
+              baseUrl,
+              apiKey: draft.autoOntology.clearApiKey
+                ? undefined
+                : apiKey || undefined,
+              clearApiKey: draft.autoOntology.clearApiKey || undefined,
+            },
+          });
+        } else {
+          await createPlatform({
+            name,
+            description,
+            connectorId: ConnectorId.autoontology,
+            autoOntologyConfig: {
+              baseUrl,
+              apiKey: apiKey || undefined,
+            },
+          });
+        }
+        setDraft(null);
+        await loadData();
+      } catch (err) {
+        setFormError(extractErrorMessage(err, t("platforms.saveError")));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    if (draft.connectorId === ConnectorId.dataarts) {
+      const endpoint = draft.dataArts.endpoint.trim();
+      const projectId = draft.dataArts.projectId.trim();
+      const workspaceId = draft.dataArts.workspaceId.trim();
+
+      if (!isValidHttpUrl(endpoint)) {
+        setFormError(t("platforms.endpointInvalid"));
+        return;
+      }
+      if (!projectId) {
+        setFormError(t("platforms.projectIdRequired"));
+        return;
+      }
+      if (!workspaceId) {
+        setFormError(t("platforms.workspaceIdRequired"));
+        return;
+      }
+
+      setSaving(true);
+      setFormError(null);
+      try {
+        const dataArtsConfig = { endpoint, projectId, workspaceId };
+        if (draft.id) {
+          await updatePlatform(draft.id, {
+            name,
+            description,
+            connectorId: ConnectorId.dataarts,
+            dataArtsConfig,
+          });
+        } else {
+          await createPlatform({
+            name,
+            description,
+            connectorId: ConnectorId.dataarts,
+            dataArtsConfig,
+          });
+        }
+        setDraft(null);
+        await loadData();
+      } catch (err) {
+        setFormError(extractErrorMessage(err, t("platforms.saveError")));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    const baseUrl = draft.semantica.baseUrl.trim();
+    const apiKey = draft.semantica.apiKey.trim();
+    if (!isValidHttpUrl(baseUrl)) {
+      setFormError(t("platforms.baseUrlInvalid"));
+      return;
+    }
+
     setSaving(true);
     setFormError(null);
     try {
-      const description = draft.description.trim();
       if (draft.id) {
-        await updatePlatform(draft.id, { name, description });
+        await updatePlatform(draft.id, {
+          name,
+          description,
+          connectorId: ConnectorId.semantica,
+          semanticaConfig: {
+            baseUrl,
+            apiKey: draft.semantica.clearApiKey
+              ? undefined
+              : apiKey || undefined,
+            clearApiKey: draft.semantica.clearApiKey || undefined,
+          },
+        });
       } else {
-        await createPlatform({ name, description });
+        await createPlatform({
+          name,
+          description,
+          connectorId: ConnectorId.semantica,
+          semanticaConfig: {
+            baseUrl,
+            apiKey: apiKey || undefined,
+          },
+        });
       }
       setDraft(null);
-      await loadPlatforms();
+      await loadData();
     } catch (err) {
       setFormError(extractErrorMessage(err, t("platforms.saveError")));
     } finally {
@@ -123,7 +398,7 @@ export function PlatformsPage() {
     setError(null);
     try {
       await deletePlatform(platform.id);
-      await loadPlatforms();
+      await loadData();
     } catch (err) {
       setError(extractErrorMessage(err, t("platforms.deleteError")));
     }
@@ -150,7 +425,7 @@ export function PlatformsPage() {
           <span>{error}</span>
           <button
             className="platforms-btn platforms-btn-secondary"
-            onClick={() => void loadPlatforms()}
+            onClick={() => void loadData()}
             type="button"
           >
             {t("platforms.retry")}
@@ -174,50 +449,74 @@ export function PlatformsPage() {
         </div>
       ) : (
         <ul className="platforms-grid">
-          {items.map((platform) => (
-            <li className="platform-card" key={platform.id}>
-              <div className="platform-card-header">
-                <div className="platform-card-identity">
-                  <span className="platform-card-icon">
-                    <Server aria-hidden="true" size={15} />
-                  </span>
-                  <span className="platform-card-name" title={platform.name}>
-                    {platform.name}
-                  </span>
-                </div>
-                <div className="platform-card-actions">
-                  <button
-                    aria-label={t("platforms.editAction")}
-                    className="platforms-icon-btn"
-                    onClick={() => openEdit(platform)}
-                    title={t("platforms.editAction")}
-                    type="button"
-                  >
-                    <Pencil aria-hidden="true" size={14} />
-                  </button>
-                  <button
-                    aria-label={t("platforms.deleteAction")}
-                    className="platforms-icon-btn is-danger"
-                    onClick={() => void handleDelete(platform)}
-                    title={t("platforms.deleteAction")}
-                    type="button"
-                  >
-                    <Trash2 aria-hidden="true" size={14} />
-                  </button>
-                </div>
-              </div>
+          {items.map((platform) => {
+            const connectorTitle = platform.connectorId
+              ? (connectorNameById.get(platform.connectorId) ??
+                platform.connectorId)
+              : "";
+            const primaryAddress = resolvePrimaryAddress(platform);
+            const subtitle = [connectorTitle, primaryAddress]
+              .filter(Boolean)
+              .join(" · ");
 
-              <p
-                className={
-                  platform.description
-                    ? "platform-card-desc"
-                    : "platform-card-desc is-empty"
-                }
-              >
-                {platform.description || t("platforms.noDescription")}
-              </p>
-            </li>
-          ))}
+            return (
+              <li className="platform-card" key={platform.id}>
+                <div className="platform-card-header">
+                  <div className="platform-card-identity">
+                    <span className="platform-card-icon">
+                      <Server aria-hidden="true" size={15} />
+                    </span>
+                    <div className="platform-card-titles">
+                      <span
+                        className="platform-card-name"
+                        title={platform.name}
+                      >
+                        {platform.name}
+                      </span>
+                      {subtitle && (
+                        <span
+                          className="platform-card-subtitle"
+                          title={subtitle}
+                        >
+                          {subtitle}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="platform-card-actions">
+                    <button
+                      aria-label={t("platforms.editAction")}
+                      className="platforms-icon-btn"
+                      onClick={() => openEdit(platform)}
+                      title={t("platforms.editAction")}
+                      type="button"
+                    >
+                      <Pencil aria-hidden="true" size={14} />
+                    </button>
+                    <button
+                      aria-label={t("platforms.deleteAction")}
+                      className="platforms-icon-btn is-danger"
+                      onClick={() => void handleDelete(platform)}
+                      title={t("platforms.deleteAction")}
+                      type="button"
+                    >
+                      <Trash2 aria-hidden="true" size={14} />
+                    </button>
+                  </div>
+                </div>
+
+                <p
+                  className={
+                    platform.description
+                      ? "platform-card-desc"
+                      : "platform-card-desc is-empty"
+                  }
+                >
+                  {platform.description || t("platforms.noDescription")}
+                </p>
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -250,7 +549,7 @@ export function PlatformsPage() {
               </button>
             </div>
 
-            <form className="platforms-form" onSubmit={handleSubmit}>
+            <form className="platforms-form" noValidate onSubmit={handleSubmit}>
               {formError && (
                 <div className="platforms-error" role="alert">
                   <span>{formError}</span>
@@ -290,6 +589,134 @@ export function PlatformsPage() {
                   value={draft.description}
                 />
               </label>
+
+              <div className="platforms-connector-group">
+                <div className="platforms-field">
+                  <label
+                    className="platforms-label"
+                    htmlFor="platform-connector-select"
+                  >
+                    {t("platforms.connectorLabel")}
+                  </label>
+                  <Select
+                    disabled={saving}
+                    id="platform-connector-select"
+                    onChange={(nextConnectorId) => {
+                      setFormError(null);
+                      setDraft({ ...draft, connectorId: nextConnectorId });
+                    }}
+                    options={connectorOptions}
+                    value={draft.connectorId}
+                  />
+                </div>
+
+                {draft.connectorId !== "" && (
+                  <div className="platforms-connector-params">
+                    {draft.connectorId === ConnectorId.autoontology && (
+                      <UrlApiKeyConfigFields
+                        baseUrlPlaceholder="http://localhost:3001"
+                        disabled={saving}
+                        idPrefix="autoontology"
+                        onChange={(autoOntology) =>
+                          setDraft({ ...draft, autoOntology })
+                        }
+                        value={draft.autoOntology}
+                      />
+                    )}
+
+                    {draft.connectorId === ConnectorId.dataarts && (
+                      <>
+                        <label className="platforms-field">
+                          <span className="platforms-label">
+                            {t("platforms.endpointLabel")}
+                          </span>
+                          <input
+                            autoComplete="off"
+                            className="platforms-input"
+                            disabled={saving}
+                            maxLength={512}
+                            onChange={(event) =>
+                              setDraft({
+                                ...draft,
+                                dataArts: {
+                                  ...draft.dataArts,
+                                  endpoint: event.target.value,
+                                },
+                              })
+                            }
+                            placeholder="https://dataarts.cn-north-4.myhuaweicloud.com"
+                            required
+                            type="url"
+                            value={draft.dataArts.endpoint}
+                          />
+                        </label>
+
+                        <div className="platforms-field-row">
+                          <label className="platforms-field">
+                            <span className="platforms-label">
+                              {t("platforms.projectIdLabel")}
+                            </span>
+                            <input
+                              autoComplete="off"
+                              className="platforms-input"
+                              disabled={saving}
+                              maxLength={64}
+                              onChange={(event) =>
+                                setDraft({
+                                  ...draft,
+                                  dataArts: {
+                                    ...draft.dataArts,
+                                    projectId: event.target.value,
+                                  },
+                                })
+                              }
+                              placeholder={t("platforms.projectIdPlaceholder")}
+                              required
+                              value={draft.dataArts.projectId}
+                            />
+                          </label>
+
+                          <label className="platforms-field">
+                            <span className="platforms-label">
+                              {t("platforms.workspaceIdLabel")}
+                            </span>
+                            <input
+                              autoComplete="off"
+                              className="platforms-input"
+                              disabled={saving}
+                              maxLength={64}
+                              onChange={(event) =>
+                                setDraft({
+                                  ...draft,
+                                  dataArts: {
+                                    ...draft.dataArts,
+                                    workspaceId: event.target.value,
+                                  },
+                                })
+                              }
+                              placeholder={t("platforms.workspaceIdPlaceholder")}
+                              required
+                              value={draft.dataArts.workspaceId}
+                            />
+                          </label>
+                        </div>
+                      </>
+                    )}
+
+                    {draft.connectorId === ConnectorId.semantica && (
+                      <UrlApiKeyConfigFields
+                        baseUrlPlaceholder="http://localhost:8000"
+                        disabled={saving}
+                        idPrefix="semantica"
+                        onChange={(semantica) =>
+                          setDraft({ ...draft, semantica })
+                        }
+                        value={draft.semantica}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
 
               <div className="platforms-modal-actions">
                 <button

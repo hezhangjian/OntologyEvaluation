@@ -1,3 +1,5 @@
+import type { ConnectorId } from '@ontology-evaluation/api/types';
+
 export class ConnectorNotImplementedError extends Error {
   readonly connectorId: string;
   readonly operation: string;
@@ -13,7 +15,7 @@ export class ConnectorNotImplementedError extends Error {
 }
 
 export interface ConnectorDefinition {
-  readonly id: string;
+  readonly id: ConnectorId;
   readonly name: string;
   readonly description: string;
 }

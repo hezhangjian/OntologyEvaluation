@@ -8,11 +8,12 @@ import type {
 import { count, desc, eq } from 'drizzle-orm';
 import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type { AppDatabase } from '../db/index.js';
-
-interface StoredPlatform {
-  name: string;
-  description: string;
-}
+import {
+  buildCreatedPlatformData,
+  buildUpdatedPlatformData,
+  toPublicPlatform,
+  type StoredPlatform,
+} from './platform-config.js';
 
 export const platforms = sqliteTable('platforms', {
   id: text('id').primaryKey(),
@@ -30,6 +31,14 @@ export function ensurePlatformsTable(db: AppDatabase): void {
   `);
 }
 
+export function getStoredPlatform(
+  db: AppDatabase,
+  id: string,
+): { id: string; data: StoredPlatform } | null {
+  const row = db.select().from(platforms).where(eq(platforms.id, id)).get();
+  return row ? { id: row.id, data: row.data } : null;
+}
+
 export function listPlatforms(
   db: AppDatabase,
   limit: number,
@@ -45,7 +54,7 @@ export function listPlatforms(
     .all();
 
   return {
-    items: rows.map((row) => ({ id: row.id, ...row.data })),
+    items: rows.map((row) => toPublicPlatform(row.id, row.data)),
     total: totalRow?.total ?? 0,
     limit,
     offset,
@@ -53,8 +62,8 @@ export function listPlatforms(
 }
 
 export function getPlatform(db: AppDatabase, id: string): Platform | null {
-  const row = db.select().from(platforms).where(eq(platforms.id, id)).get();
-  return row ? { id: row.id, ...row.data } : null;
+  const stored = getStoredPlatform(db, id);
+  return stored ? toPublicPlatform(stored.id, stored.data) : null;
 }
 
 export function createPlatform(
@@ -62,16 +71,13 @@ export function createPlatform(
   req: CreatePlatformReq,
 ): Platform {
   const id = `plat_${randomBytes(6).toString('hex')}`;
-  const data: StoredPlatform = {
-    name: req.name.trim(),
-    description: (req.description ?? '').trim(),
-  };
+  const data = buildCreatedPlatformData(req);
 
   db.insert(platforms)
     .values({ id, data, updatedAt: new Date().toISOString() })
     .run();
 
-  return { id, ...data };
+  return toPublicPlatform(id, data);
 }
 
 export function updatePlatform(
@@ -79,25 +85,19 @@ export function updatePlatform(
   id: string,
   req: UpdatePlatformReq,
 ): Platform | null {
-  const current = getPlatform(db, id);
+  const current = getStoredPlatform(db, id);
   if (!current) {
     return null;
   }
 
-  const data: StoredPlatform = {
-    name: req.name !== undefined ? req.name.trim() : (current.name ?? ''),
-    description:
-      req.description !== undefined
-        ? req.description.trim()
-        : (current.description ?? ''),
-  };
+  const data = buildUpdatedPlatformData(current.data, req);
 
   db.update(platforms)
     .set({ data, updatedAt: new Date().toISOString() })
     .where(eq(platforms.id, id))
     .run();
 
-  return { id, ...data };
+  return toPublicPlatform(id, data);
 }
 
 export function deletePlatform(db: AppDatabase, id: string): boolean {
