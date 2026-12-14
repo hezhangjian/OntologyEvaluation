@@ -1,20 +1,36 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   ApiError,
+  clonePlatform,
   createPlatform,
   deletePlatform,
   listConnectors,
   listPlatforms,
+  probePlatformConnection,
+  testPlatformConnection,
   updatePlatform,
 } from "@ontology-evaluation/api/client";
 import {
   ConnectorId,
+  HttpConnectorProtocol,
   type Connector,
   type Platform,
+  type PlatformConnectionResult,
 } from "@ontology-evaluation/api/types";
-import { Pencil, Plus, Server, Trash2, X } from "lucide-react";
+import { Activity, Copy, Pencil, Plus, Server, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Select, type SelectOption } from "@/components/select/Select";
+import {
+  HttpConnectorConfigFields,
+  type CustomHeaderEntry,
+  type HttpConnectorFormValue,
+} from "./HttpConnectorConfigFields";
 import {
   UrlApiKeyConfigFields,
   type UrlApiKeyFormValue,
@@ -38,6 +54,7 @@ interface PlatformDraft {
   autoOntology: UrlApiKeyFormValue;
   dataArts: DataArtsFormValue;
   semantica: UrlApiKeyFormValue;
+  http: HttpConnectorFormValue;
 }
 
 const DEFAULT_URL_API_KEY_FORM: UrlApiKeyFormValue = {
@@ -54,10 +71,19 @@ const DEFAULT_DATAARTS_FORM: DataArtsFormValue = {
   workspaceId: "",
 };
 
+const DEFAULT_HTTP_FORM: HttpConnectorFormValue = {
+  ...DEFAULT_URL_API_KEY_FORM,
+  protocol: HttpConnectorProtocol.staged,
+  timeoutSeconds: "60",
+  maxRetries: "2",
+  customHeaders: [],
+};
+
 const FALLBACK_CONNECTORS: readonly { id: ConnectorId; name: string }[] = [
   { id: ConnectorId.autoontology, name: "AutoOntology" },
   { id: ConnectorId.dataarts, name: "DataArts" },
   { id: ConnectorId.semantica, name: "Semantica" },
+  { id: ConnectorId.http, name: "HTTP Protocol" },
 ];
 
 function isValidHttpUrl(value: string): boolean {
@@ -90,9 +116,25 @@ function resolvePrimaryAddress(platform: Platform): string {
       return platform.dataArtsConfig?.endpoint ?? "";
     case ConnectorId.semantica:
       return platform.semanticaConfig?.baseUrl ?? "";
+    case ConnectorId.http:
+      return platform.httpConfig?.baseUrl ?? "";
     default:
       return "";
   }
+}
+
+function buildCustomHeadersRecord(
+  entries: readonly CustomHeaderEntry[],
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const entry of entries) {
+    const k = entry.key.trim();
+    const v = entry.value.trim();
+    if (k && v) {
+      out[k] = v;
+    }
+  }
+  return out;
 }
 
 export function PlatformsPage() {
@@ -102,8 +144,17 @@ export function PlatformsPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cardTestMap, setCardTestMap] = useState<
+    Record<string, PlatformConnectionResult>
+  >({});
+  const [testingPlatformId, setTestingPlatformId] = useState<string | null>(
+    null,
+  );
   const [draft, setDraft] = useState<PlatformDraft | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [probeResult, setProbeResult] =
+    useState<PlatformConnectionResult | null>(null);
+  const [probing, setProbing] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const connectorNameById = useMemo(() => {
@@ -162,6 +213,7 @@ export function PlatformsPage() {
 
   const openCreate = () => {
     setFormError(null);
+    setProbeResult(null);
     setDraft({
       initialConnectorId: "",
       name: "",
@@ -170,12 +222,14 @@ export function PlatformsPage() {
       autoOntology: { ...DEFAULT_URL_API_KEY_FORM },
       dataArts: { ...DEFAULT_DATAARTS_FORM },
       semantica: { ...DEFAULT_URL_API_KEY_FORM },
+      http: { ...DEFAULT_HTTP_FORM },
     });
   };
 
   const openEdit = (platform: Platform) => {
     const connectorId: ConnectorSelection = platform.connectorId ?? "";
     setFormError(null);
+    setProbeResult(null);
     setDraft({
       id: platform.id,
       initialConnectorId: connectorId,
@@ -185,7 +239,9 @@ export function PlatformsPage() {
       autoOntology: {
         baseUrl: platform.autoOntologyConfig?.baseUrl ?? "",
         apiKey: "",
-        apiKeyConfigured: Boolean(platform.autoOntologyConfig?.apiKeyConfigured),
+        apiKeyConfigured: Boolean(
+          platform.autoOntologyConfig?.apiKeyConfigured,
+        ),
         apiKeyMasked: platform.autoOntologyConfig?.apiKeyMasked ?? "",
         clearApiKey: false,
       },
@@ -201,13 +257,88 @@ export function PlatformsPage() {
         apiKeyMasked: platform.semanticaConfig?.apiKeyMasked ?? "",
         clearApiKey: false,
       },
+      http: {
+        protocol: platform.httpConfig?.protocol ?? HttpConnectorProtocol.sync,
+        baseUrl: platform.httpConfig?.baseUrl ?? "",
+        apiKey: "",
+        apiKeyConfigured: Boolean(platform.httpConfig?.apiKeyConfigured),
+        apiKeyMasked: platform.httpConfig?.apiKeyMasked ?? "",
+        clearApiKey: false,
+        timeoutSeconds: String(platform.httpConfig?.timeoutSeconds ?? 60),
+        maxRetries: String(platform.httpConfig?.maxRetries ?? 2),
+        customHeaders: Object.entries(
+          platform.httpConfig?.customHeaders ?? {},
+        ).map(([key, value]) => ({ key, value })),
+      },
     });
   };
 
   const closeModal = () => {
-    if (!saving) {
+    if (!saving && !probing) {
       setDraft(null);
       setFormError(null);
+      setProbeResult(null);
+    }
+  };
+
+  const handleProbeDraft = async () => {
+    if (!draft || draft.connectorId === "") {
+      return;
+    }
+    setFormError(null);
+    setProbeResult(null);
+    setProbing(true);
+    try {
+      if (draft.connectorId === ConnectorId.autoontology) {
+        const res = await probePlatformConnection({
+          platformId: draft.id,
+          connectorId: ConnectorId.autoontology,
+          autoOntologyConfig: {
+            baseUrl: draft.autoOntology.baseUrl.trim(),
+            apiKey: draft.autoOntology.apiKey.trim() || undefined,
+          },
+        });
+        setProbeResult(res);
+      } else if (draft.connectorId === ConnectorId.dataarts) {
+        const res = await probePlatformConnection({
+          platformId: draft.id,
+          connectorId: ConnectorId.dataarts,
+          dataArtsConfig: {
+            endpoint: draft.dataArts.endpoint.trim(),
+            projectId: draft.dataArts.projectId.trim(),
+            workspaceId: draft.dataArts.workspaceId.trim(),
+          },
+        });
+        setProbeResult(res);
+      } else if (draft.connectorId === ConnectorId.semantica) {
+        const res = await probePlatformConnection({
+          platformId: draft.id,
+          connectorId: ConnectorId.semantica,
+          semanticaConfig: {
+            baseUrl: draft.semantica.baseUrl.trim(),
+            apiKey: draft.semantica.apiKey.trim() || undefined,
+          },
+        });
+        setProbeResult(res);
+      } else {
+        const res = await probePlatformConnection({
+          platformId: draft.id,
+          connectorId: ConnectorId.http,
+          httpConfig: {
+            protocol: draft.http.protocol,
+            baseUrl: draft.http.baseUrl.trim(),
+            apiKey: draft.http.apiKey.trim() || undefined,
+            timeoutSeconds: Number(draft.http.timeoutSeconds) || 60,
+            maxRetries: Number(draft.http.maxRetries) || 2,
+            customHeaders: buildCustomHeadersRecord(draft.http.customHeaders),
+          },
+        });
+        setProbeResult(res);
+      }
+    } catch (err) {
+      setFormError(extractErrorMessage(err, t("platforms.testConnectionError")));
+    } finally {
+      setProbing(false);
     }
   };
 
@@ -342,12 +473,72 @@ export function PlatformsPage() {
       return;
     }
 
-    const baseUrl = draft.semantica.baseUrl.trim();
-    const apiKey = draft.semantica.apiKey.trim();
+    if (draft.connectorId === ConnectorId.semantica) {
+      const baseUrl = draft.semantica.baseUrl.trim();
+      const apiKey = draft.semantica.apiKey.trim();
+      if (!isValidHttpUrl(baseUrl)) {
+        setFormError(t("platforms.baseUrlInvalid"));
+        return;
+      }
+
+      setSaving(true);
+      setFormError(null);
+      try {
+        if (draft.id) {
+          await updatePlatform(draft.id, {
+            name,
+            description,
+            connectorId: ConnectorId.semantica,
+            semanticaConfig: {
+              baseUrl,
+              apiKey: draft.semantica.clearApiKey
+                ? undefined
+                : apiKey || undefined,
+              clearApiKey: draft.semantica.clearApiKey || undefined,
+            },
+          });
+        } else {
+          await createPlatform({
+            name,
+            description,
+            connectorId: ConnectorId.semantica,
+            semanticaConfig: {
+              baseUrl,
+              apiKey: apiKey || undefined,
+            },
+          });
+        }
+        setDraft(null);
+        await loadData();
+      } catch (err) {
+        setFormError(extractErrorMessage(err, t("platforms.saveError")));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    const baseUrl = draft.http.baseUrl.trim();
+    const apiKey = draft.http.apiKey.trim();
     if (!isValidHttpUrl(baseUrl)) {
       setFormError(t("platforms.baseUrlInvalid"));
       return;
     }
+    const timeoutSeconds = Number(draft.http.timeoutSeconds);
+    if (
+      !Number.isInteger(timeoutSeconds) ||
+      timeoutSeconds < 5 ||
+      timeoutSeconds > 1800
+    ) {
+      setFormError(t("platforms.timeoutSecondsInvalid"));
+      return;
+    }
+    const maxRetries = Number(draft.http.maxRetries);
+    if (!Number.isInteger(maxRetries) || maxRetries < 0 || maxRetries > 5) {
+      setFormError(t("platforms.maxRetriesInvalid"));
+      return;
+    }
+    const customHeaders = buildCustomHeadersRecord(draft.http.customHeaders);
 
     setSaving(true);
     setFormError(null);
@@ -356,23 +547,29 @@ export function PlatformsPage() {
         await updatePlatform(draft.id, {
           name,
           description,
-          connectorId: ConnectorId.semantica,
-          semanticaConfig: {
+          connectorId: ConnectorId.http,
+          httpConfig: {
+            protocol: draft.http.protocol,
             baseUrl,
-            apiKey: draft.semantica.clearApiKey
-              ? undefined
-              : apiKey || undefined,
-            clearApiKey: draft.semantica.clearApiKey || undefined,
+            apiKey: draft.http.clearApiKey ? undefined : apiKey || undefined,
+            clearApiKey: draft.http.clearApiKey || undefined,
+            timeoutSeconds,
+            maxRetries,
+            customHeaders,
           },
         });
       } else {
         await createPlatform({
           name,
           description,
-          connectorId: ConnectorId.semantica,
-          semanticaConfig: {
+          connectorId: ConnectorId.http,
+          httpConfig: {
+            protocol: draft.http.protocol,
             baseUrl,
             apiKey: apiKey || undefined,
+            timeoutSeconds,
+            maxRetries,
+            customHeaders,
           },
         });
       }
@@ -382,6 +579,35 @@ export function PlatformsPage() {
       setFormError(extractErrorMessage(err, t("platforms.saveError")));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleTestSaved = async (platform: Platform) => {
+    if (!platform.id) {
+      return;
+    }
+    setTestingPlatformId(platform.id);
+    setError(null);
+    try {
+      const res = await testPlatformConnection(platform.id);
+      setCardTestMap((prev) => ({ ...prev, [platform.id!]: res }));
+    } catch (err) {
+      setError(extractErrorMessage(err, t("platforms.testConnectionError")));
+    } finally {
+      setTestingPlatformId(null);
+    }
+  };
+
+  const handleClone = async (platform: Platform) => {
+    if (!platform.id) {
+      return;
+    }
+    setError(null);
+    try {
+      await clonePlatform(platform.id, {});
+      await loadData();
+    } catch (err) {
+      setError(extractErrorMessage(err, t("platforms.saveError")));
     }
   };
 
@@ -454,10 +680,16 @@ export function PlatformsPage() {
               ? (connectorNameById.get(platform.connectorId) ??
                 platform.connectorId)
               : "";
+            const protocolTag =
+              platform.connectorId === ConnectorId.http &&
+              platform.httpConfig?.protocol
+                ? platform.httpConfig.protocol
+                : "";
             const primaryAddress = resolvePrimaryAddress(platform);
-            const subtitle = [connectorTitle, primaryAddress]
+            const subtitle = [connectorTitle, protocolTag, primaryAddress]
               .filter(Boolean)
               .join(" · ");
+            const testInfo = platform.id ? cardTestMap[platform.id] : undefined;
 
             return (
               <li className="platform-card" key={platform.id}>
@@ -484,6 +716,27 @@ export function PlatformsPage() {
                     </div>
                   </div>
                   <div className="platform-card-actions">
+                    {platform.connectorId && (
+                      <button
+                        aria-label={t("platforms.testConnectionAction")}
+                        className="platforms-icon-btn"
+                        disabled={testingPlatformId === platform.id}
+                        onClick={() => void handleTestSaved(platform)}
+                        title={t("platforms.testConnectionAction")}
+                        type="button"
+                      >
+                        <Activity aria-hidden="true" size={14} />
+                      </button>
+                    )}
+                    <button
+                      aria-label={t("platforms.cloneAction")}
+                      className="platforms-icon-btn"
+                      onClick={() => void handleClone(platform)}
+                      title={t("platforms.cloneAction")}
+                      type="button"
+                    >
+                      <Copy aria-hidden="true" size={14} />
+                    </button>
                     <button
                       aria-label={t("platforms.editAction")}
                       className="platforms-icon-btn"
@@ -514,6 +767,18 @@ export function PlatformsPage() {
                 >
                   {platform.description || t("platforms.noDescription")}
                 </p>
+
+                {testInfo && (
+                  <div
+                    className={
+                      testInfo.ok
+                        ? "platforms-probe-status"
+                        : "platforms-probe-status is-error"
+                    }
+                  >
+                    {testInfo.message}
+                  </div>
+                )}
               </li>
             );
           })}
@@ -541,7 +806,7 @@ export function PlatformsPage() {
               <button
                 aria-label={t("platforms.cancel")}
                 className="platforms-icon-btn"
-                disabled={saving}
+                disabled={saving || probing}
                 onClick={closeModal}
                 type="button"
               >
@@ -603,6 +868,7 @@ export function PlatformsPage() {
                     id="platform-connector-select"
                     onChange={(nextConnectorId) => {
                       setFormError(null);
+                      setProbeResult(null);
                       setDraft({ ...draft, connectorId: nextConnectorId });
                     }}
                     options={connectorOptions}
@@ -694,7 +960,9 @@ export function PlatformsPage() {
                                   },
                                 })
                               }
-                              placeholder={t("platforms.workspaceIdPlaceholder")}
+                              placeholder={t(
+                                "platforms.workspaceIdPlaceholder",
+                              )}
                               required
                               value={draft.dataArts.workspaceId}
                             />
@@ -714,14 +982,49 @@ export function PlatformsPage() {
                         value={draft.semantica}
                       />
                     )}
+
+                    {draft.connectorId === ConnectorId.http && (
+                      <HttpConnectorConfigFields
+                        disabled={saving}
+                        onChange={(http) => setDraft({ ...draft, http })}
+                        value={draft.http}
+                      />
+                    )}
                   </div>
                 )}
               </div>
 
+              {probeResult && (
+                <div
+                  className={
+                    probeResult.ok
+                      ? "platforms-probe-status"
+                      : "platforms-probe-status is-error"
+                  }
+                >
+                  {probeResult.message}
+                </div>
+              )}
+
               <div className="platforms-modal-actions">
+                {draft.connectorId !== "" && (
+                  <button
+                    className="platforms-btn platforms-btn-secondary"
+                    disabled={saving || probing}
+                    onClick={() => void handleProbeDraft()}
+                    type="button"
+                  >
+                    <Activity aria-hidden="true" size={14} />
+                    <span>
+                      {probing
+                        ? t("platforms.testingConnection")
+                        : t("platforms.testConnectionAction")}
+                    </span>
+                  </button>
+                )}
                 <button
                   className="platforms-btn platforms-btn-secondary"
-                  disabled={saving}
+                  disabled={saving || probing}
                   onClick={closeModal}
                   type="button"
                 >
@@ -729,7 +1032,7 @@ export function PlatformsPage() {
                 </button>
                 <button
                   className="platforms-btn platforms-btn-primary"
-                  disabled={saving}
+                  disabled={saving || probing}
                   type="submit"
                 >
                   {saving ? t("platforms.saving") : t("platforms.save")}

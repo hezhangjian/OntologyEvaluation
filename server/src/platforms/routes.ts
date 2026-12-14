@@ -1,15 +1,25 @@
 import {
   ConnectorId,
+  HttpConnectorProtocol,
+  type ClonePlatformReq,
   type CreatePlatformReq,
+  type PlatformConnectionResult,
+  type ProbePlatformConnectionReq,
   type UpdatePlatformReq,
 } from '@ontology-evaluation/api/types';
 import type { FastifyInstance } from 'fastify';
-import { PlatformConfigValidationError } from './platform-config.js';
+import { probeConnectorBinding } from '../connectors/registry.js';
 import {
+  buildProbeConnectorBinding,
+  PlatformConfigValidationError,
+} from './platform-config.js';
+import {
+  clonePlatform,
   createPlatform,
   deletePlatform,
   ensurePlatformTable,
   getPlatform,
+  getStoredPlatform,
   listPlatforms,
   updatePlatform,
 } from './platform-store.js';
@@ -67,6 +77,33 @@ const updateDataArtsConfigSchema = {
   properties: dataArtsConfigFields,
 } as const;
 
+const httpConfigFields = {
+  protocol: { type: 'string', enum: Object.values(HttpConnectorProtocol) },
+  ...baseUrlAndApiKeyFields,
+  timeoutSeconds: { type: 'integer', minimum: 5, maximum: 1800 },
+  maxRetries: { type: 'integer', minimum: 0, maximum: 5 },
+  customHeaders: {
+    type: 'object',
+    additionalProperties: { type: 'string' },
+  },
+} as const;
+
+const createHttpConfigSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['baseUrl'],
+  properties: httpConfigFields,
+} as const;
+
+const updateHttpConfigSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    ...httpConfigFields,
+    clearApiKey: { type: 'boolean' },
+  },
+} as const;
+
 const createPlatformBodySchema = {
   type: 'object',
   additionalProperties: false,
@@ -77,6 +114,7 @@ const createPlatformBodySchema = {
     autoOntologyConfig: createUrlApiKeyConfigSchema,
     dataArtsConfig: createDataArtsConfigSchema,
     semanticaConfig: createUrlApiKeyConfigSchema,
+    httpConfig: createHttpConfigSchema,
   },
 } as const;
 
@@ -90,6 +128,29 @@ const updatePlatformBodySchema = {
     autoOntologyConfig: updateUrlApiKeyConfigSchema,
     dataArtsConfig: updateDataArtsConfigSchema,
     semanticaConfig: updateUrlApiKeyConfigSchema,
+    httpConfig: updateHttpConfigSchema,
+  },
+} as const;
+
+const probePlatformBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['connectorId'],
+  properties: {
+    platformId: { type: 'string', maxLength: 32 },
+    connectorId: { type: 'string', enum: Object.values(ConnectorId) },
+    autoOntologyConfig: createUrlApiKeyConfigSchema,
+    dataArtsConfig: createDataArtsConfigSchema,
+    semanticaConfig: createUrlApiKeyConfigSchema,
+    httpConfig: createHttpConfigSchema,
+  },
+} as const;
+
+const clonePlatformBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    name: { type: 'string', minLength: 1, maxLength: 32, pattern: '\\S' },
   },
 } as const;
 
@@ -98,7 +159,7 @@ export async function registerPlatformRoutes(
 ): Promise<void> {
   ensurePlatformTable(app.db);
 
-  app.get<{ Querystring: { limit: number; offset: number } }>(
+  app.get<{ Querystring: { limit: number; offset: number; q?: string } }>(
     '/api/v1/platforms',
     {
       schema: {
@@ -107,12 +168,18 @@ export async function registerPlatformRoutes(
           properties: {
             limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 },
             offset: { type: 'integer', minimum: 0, default: 0 },
+            q: { type: 'string', maxLength: 128 },
           },
         },
       },
     },
     async (request) =>
-      listPlatforms(app.db, request.query.limit, request.query.offset),
+      listPlatforms(
+        app.db,
+        request.query.limit,
+        request.query.offset,
+        request.query.q,
+      ),
   );
 
   app.post<{ Body: CreatePlatformReq }>(
@@ -130,13 +197,32 @@ export async function registerPlatformRoutes(
     },
   );
 
+  app.post<{ Body: ProbePlatformConnectionReq }>(
+    '/api/v1/platforms/connection-probes',
+    { schema: { body: probePlatformBodySchema } },
+    async (request, reply) => {
+      try {
+        const existing = request.body.platformId
+          ? getStoredPlatform(app.db, request.body.platformId)
+          : null;
+        const binding = buildProbeConnectorBinding(request.body, existing);
+        return await probeConnectorBinding(binding.connectorId, binding.config);
+      } catch (error) {
+        if (error instanceof PlatformConfigValidationError) {
+          return reply.code(400).send({ message: error.message });
+        }
+        throw error;
+      }
+    },
+  );
+
   app.get<{ Params: { platformId: string } }>(
     '/api/v1/platforms/:platformId',
     { schema: { params: platformIdParamsSchema } },
     async (request, reply) => {
-      const platform = getPlatform(app.db, request.params.platformId);
+      const found = getPlatform(app.db, request.params.platformId);
       return (
-        platform ?? reply.code(404).send({ message: 'Platform not found.' })
+        found ?? reply.code(404).send({ message: 'Platform not found.' })
       );
     },
   );
@@ -176,6 +262,55 @@ export async function registerPlatformRoutes(
         return reply.code(404).send({ message: 'Platform not found.' });
       }
       return reply.code(204).send();
+    },
+  );
+
+  app.post<{ Params: { platformId: string } }>(
+    '/api/v1/platforms/:platformId/connection-tests',
+    { schema: { params: platformIdParamsSchema } },
+    async (request, reply) => {
+      const stored = getStoredPlatform(app.db, request.params.platformId);
+      if (!stored) {
+        return reply.code(404).send({ message: 'Platform not found.' });
+      }
+      if (!stored.connectorId) {
+        const result: PlatformConnectionResult = {
+          ok: true,
+          latencyMs: null,
+          message:
+            'No connector bound. Submit evaluation results via file upload, REST API, or MCP.',
+        };
+        return result;
+      }
+      return probeConnectorBinding(stored.connectorId, stored.config);
+    },
+  );
+
+  app.post<{ Params: { platformId: string }; Body?: ClonePlatformReq }>(
+    '/api/v1/platforms/:platformId/clones',
+    {
+      schema: {
+        params: platformIdParamsSchema,
+        body: clonePlatformBodySchema,
+      },
+    },
+    async (request, reply) => {
+      try {
+        const cloned = clonePlatform(
+          app.db,
+          request.params.platformId,
+          request.body,
+        );
+        if (!cloned) {
+          return reply.code(404).send({ message: 'Platform not found.' });
+        }
+        return reply.code(201).send(cloned);
+      } catch (error) {
+        if (error instanceof PlatformConfigValidationError) {
+          return reply.code(400).send({ message: error.message });
+        }
+        throw error;
+      }
     },
   );
 }

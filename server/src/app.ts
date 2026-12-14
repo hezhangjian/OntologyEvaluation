@@ -3,6 +3,7 @@ import Fastify, {
   type FastifyInstance,
   type FastifyServerOptions,
 } from 'fastify';
+import { registerMockConnectorRoutes } from './connectors/mock/mock-routes.js';
 import { registerConnectorRoutes } from './connectors/routes.js';
 import type { DataSourceInspector } from './data-sources/data-source-inspector.js';
 import { registerDataSourceRoutes } from './data-sources/routes.js';
@@ -62,6 +63,9 @@ export async function buildApp(
   await app.register(registerTaskRoutes, {
     connectorLifecycles: options.connectorLifecycles,
   });
+  if (process.env.OE_ENABLE_MOCK_PLATFORMS !== 'false') {
+    await app.register(registerMockConnectorRoutes);
+  }
 
   return app;
 }

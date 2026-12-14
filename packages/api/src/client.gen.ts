@@ -6,6 +6,7 @@ import type {
   AnalyzeOntologyReq,
   CalibrateJudgeReq,
   CalibrateJudgeResult,
+  ClonePlatformReq,
   Connector,
   ConnectorPage,
   CreateDataSourceReq,
@@ -47,7 +48,9 @@ import type {
   OntologyAnalysis,
   OntologyDiffResult,
   Platform,
+  PlatformConnectionResult,
   PlatformPage,
+  ProbePlatformConnectionReq,
   Report,
   ReportPage,
   SynthesizeOntologyFromCsvReq,
@@ -923,7 +926,7 @@ export const getListPlatformsUrl = (params?: ListPlatformsParams,) => {
 }
 
 /**
- * Lists Platforms with pagination.
+ * Lists Platforms with pagination and optional search query.
  * @summary List Platforms
  */
 export const listPlatforms = async (params?: ListPlatformsParams, options?: Parameters<typeof apiFetch>[1]): Promise<PlatformPage> => {
@@ -957,6 +960,29 @@ export const createPlatform = async (createPlatformReq: CreatePlatformReq, optio
   {
     ...options,
     ...jsonRequestOptions('POST', createPlatformReq, options?.headers)
+  }
+);}
+
+
+
+export const getProbePlatformConnectionUrl = () => {
+
+
+
+
+  return `/api/v1/platforms/connection-probes`
+}
+
+/**
+ * Probes connectivity for a connector configuration before saving a Platform.
+ * @summary Probe a Platform Connection
+ */
+export const probePlatformConnection = async (probePlatformConnectionReq: ProbePlatformConnectionReq, options?: Parameters<typeof apiFetch>[1]): Promise<PlatformConnectionResult> => {
+
+  return apiFetch<PlatformConnectionResult>(getProbePlatformConnectionUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', probePlatformConnectionReq, options?.headers)
   }
 );}
 
@@ -1031,6 +1057,55 @@ export const deletePlatform = async (platformId: string, options?: Parameters<ty
     method: 'DELETE'
 
 
+  }
+);}
+
+
+
+export const getTestPlatformConnectionUrl = (platformId: string,) => {
+
+
+
+
+  return `/api/v1/platforms/${platformId}/connection-tests`
+}
+
+/**
+ * Tests connectivity of a saved Platform through its bound Connector.
+ * @summary Test a Platform Connection
+ */
+export const testPlatformConnection = async (platformId: string, options?: Parameters<typeof apiFetch>[1]): Promise<PlatformConnectionResult> => {
+
+  return apiFetch<PlatformConnectionResult>(getTestPlatformConnectionUrl(platformId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export const getClonePlatformUrl = (platformId: string,) => {
+
+
+
+
+  return `/api/v1/platforms/${platformId}/clones`
+}
+
+/**
+ * Creates a copy of a Platform including its bound Connector configuration.
+ * @summary Clone a Platform
+ */
+export const clonePlatform = async (platformId: string,
+    clonePlatformReq?: ClonePlatformReq, options?: Parameters<typeof apiFetch>[1]): Promise<Platform> => {
+
+  return apiFetch<Platform>(getClonePlatformUrl(platformId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', clonePlatformReq, options?.headers)
   }
 );}
 

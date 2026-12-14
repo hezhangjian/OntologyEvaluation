@@ -9,12 +9,14 @@ export const ConnectorId = {
   autoontology: 'autoontology',
   dataarts: 'dataarts',
   semantica: 'semantica',
+  http: 'http',
 } as const;
 
 export interface Connector {
   id?: ConnectorId;
   name?: string;
   description?: string;
+  supportsAutomatedRun?: boolean;
 }
 
 export interface ConnectorPage {
@@ -488,6 +490,76 @@ export interface UpdateSemanticaConfigReq {
   clearApiKey?: boolean;
 }
 
+export type HttpConnectorProtocol = typeof HttpConnectorProtocol[keyof typeof HttpConnectorProtocol];
+
+
+export const HttpConnectorProtocol = {
+  sync: 'sync',
+  staged: 'staged',
+  async: 'async',
+} as const;
+
+export type HttpConfigCustomHeaders = {[key: string]: string};
+
+export interface HttpConfig {
+  protocol?: HttpConnectorProtocol;
+  baseUrl?: string;
+  apiKeyConfigured?: boolean;
+  apiKeyMasked?: string;
+  timeoutSeconds?: number;
+  maxRetries?: number;
+  customHeaders?: HttpConfigCustomHeaders;
+}
+
+export type CreateHttpConfigReqCustomHeaders = {[key: string]: string};
+
+export interface CreateHttpConfigReq {
+  protocol?: HttpConnectorProtocol;
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  baseUrl: string;
+  /** @maxLength 512 */
+  apiKey?: string;
+  /**
+     * @minimum 5
+     * @maximum 1800
+     */
+  timeoutSeconds?: number;
+  /**
+     * @minimum 0
+     * @maximum 5
+     */
+  maxRetries?: number;
+  customHeaders?: CreateHttpConfigReqCustomHeaders;
+}
+
+export type UpdateHttpConfigReqCustomHeaders = {[key: string]: string};
+
+export interface UpdateHttpConfigReq {
+  protocol?: HttpConnectorProtocol;
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  baseUrl?: string;
+  /** @maxLength 512 */
+  apiKey?: string;
+  clearApiKey?: boolean;
+  /**
+     * @minimum 5
+     * @maximum 1800
+     */
+  timeoutSeconds?: number;
+  /**
+     * @minimum 0
+     * @maximum 5
+     */
+  maxRetries?: number;
+  customHeaders?: UpdateHttpConfigReqCustomHeaders;
+}
+
 export interface CreatePlatformReq {
   /**
      * @minLength 1
@@ -500,6 +572,7 @@ export interface CreatePlatformReq {
   autoOntologyConfig?: CreateAutoOntologyConfigReq;
   dataArtsConfig?: CreateDataArtsConfigReq;
   semanticaConfig?: CreateSemanticaConfigReq;
+  httpConfig?: CreateHttpConfigReq;
 }
 
 export interface UpdatePlatformReq {
@@ -515,6 +588,7 @@ export interface UpdatePlatformReq {
   autoOntologyConfig?: UpdateAutoOntologyConfigReq;
   dataArtsConfig?: UpdateDataArtsConfigReq;
   semanticaConfig?: UpdateSemanticaConfigReq;
+  httpConfig?: UpdateHttpConfigReq;
 }
 
 export interface Platform {
@@ -525,6 +599,32 @@ export interface Platform {
   autoOntologyConfig?: AutoOntologyConfig;
   dataArtsConfig?: DataArtsConfig;
   semanticaConfig?: SemanticaConfig;
+  httpConfig?: HttpConfig;
+}
+
+export interface ClonePlatformReq {
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  name?: string;
+}
+
+export interface ProbePlatformConnectionReq {
+  /** @maxLength 32 */
+  platformId?: string;
+  connectorId: ConnectorId;
+  autoOntologyConfig?: CreateAutoOntologyConfigReq;
+  dataArtsConfig?: CreateDataArtsConfigReq;
+  semanticaConfig?: CreateSemanticaConfigReq;
+  httpConfig?: CreateHttpConfigReq;
+}
+
+export interface PlatformConnectionResult {
+  ok?: boolean;
+  /** @nullable */
+  latencyMs?: number | null;
+  message?: string;
 }
 
 export interface PlatformPage {
@@ -1029,6 +1129,8 @@ export type LimitParameter = number;
 
 export type OffsetParameter = number;
 
+export type SearchParameter = string;
+
 export type ListConnectorsParams = {
   /**
    * @minimum 1
@@ -1106,6 +1208,8 @@ export type ListPlatformsParams = {
   limit?: LimitParameter;
   /** @minimum 0 */
   offset?: OffsetParameter;
+  /** @maxLength 128 */
+  q?: SearchParameter;
 };
 
 export type ListReportsParams = {

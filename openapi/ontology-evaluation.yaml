@@ -650,10 +650,11 @@ paths:
         - Platform
       operationId: listPlatforms
       summary: List Platforms
-      description: Lists Platforms with pagination.
+      description: Lists Platforms with pagination and optional search query.
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Search"
       responses:
         "200":
           description: Paginated Platforms.
@@ -682,6 +683,29 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Platform"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/platforms/connection-probes:
+    post:
+      tags:
+        - Platform
+      operationId: probePlatformConnection
+      summary: Probe a Platform Connection
+      description: Probes connectivity for a connector configuration before saving a Platform.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProbePlatformConnectionReq"
+      responses:
+        "200":
+          description: Connection probe result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformConnectionResult"
         "400":
           $ref: "#/components/responses/BadRequest"
 
@@ -735,6 +759,52 @@ paths:
       responses:
         "204":
           description: Deleted Platform.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/platforms/{platformId}/connection-tests:
+    parameters:
+      - $ref: "#/components/parameters/PlatformId"
+    post:
+      tags:
+        - Platform
+      operationId: testPlatformConnection
+      summary: Test a Platform Connection
+      description: Tests connectivity of a saved Platform through its bound Connector.
+      responses:
+        "200":
+          description: Connection test result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformConnectionResult"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/platforms/{platformId}/clones:
+    parameters:
+      - $ref: "#/components/parameters/PlatformId"
+    post:
+      tags:
+        - Platform
+      operationId: clonePlatform
+      summary: Clone a Platform
+      description: Creates a copy of a Platform including its bound Connector configuration.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClonePlatformReq"
+      responses:
+        "201":
+          description: Cloned Platform.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Platform"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -948,7 +1018,6 @@ paths:
                 $ref: "#/components/schemas/Task"
         "404":
           $ref: "#/components/responses/NotFound"
-
   /api/v1/settings/llm:
     get:
       tags:
@@ -1174,6 +1243,12 @@ components:
         type: integer
         minimum: 0
         default: 0
+    Search:
+      name: q
+      in: query
+      schema:
+        type: string
+        maxLength: 128
     ConnectorId:
       name: connectorId
       in: path
@@ -1255,6 +1330,7 @@ components:
         - autoontology
         - dataarts
         - semantica
+        - http
 
     Connector:
       type: object
@@ -1265,6 +1341,8 @@ components:
           type: string
         description:
           type: string
+        supportsAutomatedRun:
+          type: boolean
 
     ConnectorPage:
       type: object
@@ -1902,6 +1980,87 @@ components:
         clearApiKey:
           type: boolean
 
+    HttpConnectorProtocol:
+      type: string
+      enum:
+        - sync
+        - staged
+        - async
+
+    HttpConfig:
+      type: object
+      properties:
+        protocol:
+          $ref: "#/components/schemas/HttpConnectorProtocol"
+        baseUrl:
+          type: string
+        apiKeyConfigured:
+          type: boolean
+        apiKeyMasked:
+          type: string
+        timeoutSeconds:
+          type: integer
+        maxRetries:
+          type: integer
+        customHeaders:
+          type: object
+          additionalProperties:
+            type: string
+
+    CreateHttpConfigReq:
+      type: object
+      required:
+        - baseUrl
+      properties:
+        protocol:
+          $ref: "#/components/schemas/HttpConnectorProtocol"
+        baseUrl:
+          type: string
+          minLength: 1
+          maxLength: 512
+        apiKey:
+          type: string
+          maxLength: 512
+        timeoutSeconds:
+          type: integer
+          minimum: 5
+          maximum: 1800
+        maxRetries:
+          type: integer
+          minimum: 0
+          maximum: 5
+        customHeaders:
+          type: object
+          additionalProperties:
+            type: string
+
+    UpdateHttpConfigReq:
+      type: object
+      properties:
+        protocol:
+          $ref: "#/components/schemas/HttpConnectorProtocol"
+        baseUrl:
+          type: string
+          minLength: 1
+          maxLength: 512
+        apiKey:
+          type: string
+          maxLength: 512
+        clearApiKey:
+          type: boolean
+        timeoutSeconds:
+          type: integer
+          minimum: 5
+          maximum: 1800
+        maxRetries:
+          type: integer
+          minimum: 0
+          maximum: 5
+        customHeaders:
+          type: object
+          additionalProperties:
+            type: string
+
     CreatePlatformReq:
       type: object
       required:
@@ -1922,6 +2081,8 @@ components:
           $ref: "#/components/schemas/CreateDataArtsConfigReq"
         semanticaConfig:
           $ref: "#/components/schemas/CreateSemanticaConfigReq"
+        httpConfig:
+          $ref: "#/components/schemas/CreateHttpConfigReq"
 
     UpdatePlatformReq:
       type: object
@@ -1943,6 +2104,8 @@ components:
           $ref: "#/components/schemas/UpdateDataArtsConfigReq"
         semanticaConfig:
           $ref: "#/components/schemas/UpdateSemanticaConfigReq"
+        httpConfig:
+          $ref: "#/components/schemas/UpdateHttpConfigReq"
 
     Platform:
       type: object
@@ -1961,6 +2124,46 @@ components:
           $ref: "#/components/schemas/DataArtsConfig"
         semanticaConfig:
           $ref: "#/components/schemas/SemanticaConfig"
+        httpConfig:
+          $ref: "#/components/schemas/HttpConfig"
+
+    ClonePlatformReq:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+
+    ProbePlatformConnectionReq:
+      type: object
+      required:
+        - connectorId
+      properties:
+        platformId:
+          type: string
+          maxLength: 32
+        connectorId:
+          $ref: "#/components/schemas/ConnectorId"
+        autoOntologyConfig:
+          $ref: "#/components/schemas/CreateAutoOntologyConfigReq"
+        dataArtsConfig:
+          $ref: "#/components/schemas/CreateDataArtsConfigReq"
+        semanticaConfig:
+          $ref: "#/components/schemas/CreateSemanticaConfigReq"
+        httpConfig:
+          $ref: "#/components/schemas/CreateHttpConfigReq"
+
+    PlatformConnectionResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        latencyMs:
+          type: integer
+          nullable: true
+        message:
+          type: string
 
     PlatformPage:
       type: object

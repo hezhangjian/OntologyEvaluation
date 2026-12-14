@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type {
+  ClonePlatformReq,
   ConnectorId,
   CreatePlatformReq,
   Platform,
@@ -12,6 +13,8 @@ import type { AppDatabase } from '../db/index.js';
 import {
   buildCreatedConnectorBinding,
   buildUpdatedConnectorBinding,
+  PlatformConfigValidationError,
+  resolvePlatformPrimaryAddress,
   resolveStoredConnectorBinding,
   toPublicPlatform,
   type StoredConnectorConfig,
@@ -83,19 +86,46 @@ export function listPlatforms(
   db: AppDatabase,
   limit: number,
   offset: number,
+  q?: string,
 ): PlatformPage {
-  const totalRow = db.select({ total: count() }).from(platform).get();
-  const rows = db
+  const needle = q?.trim().toLowerCase() ?? '';
+  if (!needle) {
+    const totalRow = db.select({ total: count() }).from(platform).get();
+    const rows = db
+      .select()
+      .from(platform)
+      .orderBy(desc(platform.updatedAt), desc(platform.id))
+      .limit(limit)
+      .offset(offset)
+      .all();
+
+    return {
+      items: rows.map((row) => toPublicPlatform(toStoredPlatform(row))),
+      total: totalRow?.total ?? 0,
+      limit,
+      offset,
+    };
+  }
+
+  const allPublic = db
     .select()
     .from(platform)
     .orderBy(desc(platform.updatedAt), desc(platform.id))
-    .limit(limit)
-    .offset(offset)
-    .all();
+    .all()
+    .map((row) => toPublicPlatform(toStoredPlatform(row)))
+    .filter((item) => {
+      const address = resolvePlatformPrimaryAddress(item);
+      return (
+        (item.name ?? '').toLowerCase().includes(needle) ||
+        (item.description ?? '').toLowerCase().includes(needle) ||
+        (item.connectorId ?? '').toLowerCase().includes(needle) ||
+        address.toLowerCase().includes(needle)
+      );
+    });
 
   return {
-    items: rows.map((row) => toPublicPlatform(toStoredPlatform(row))),
-    total: totalRow?.total ?? 0,
+    items: allPublic.slice(offset, offset + limit),
+    total: allPublic.length,
     limit,
     offset,
   };
@@ -163,6 +193,56 @@ export function updatePlatform(
       .run();
 
     return toPublicPlatform({ id, name, description, ...binding });
+  });
+}
+
+export function clonePlatform(
+  db: AppDatabase,
+  id: string,
+  req?: ClonePlatformReq,
+): Platform | null {
+  const source = getStoredPlatform(db, id);
+  if (!source) {
+    return null;
+  }
+
+  const requestedName = req?.name?.trim();
+  const defaultCloneName = `${source.name.slice(0, 25).trim()} (Copy)`;
+  const name = requestedName || defaultCloneName;
+  if (name.length > 32) {
+    throw new PlatformConfigValidationError(
+      'Platform name must not exceed 32 characters.',
+    );
+  }
+
+  const newId = `plat_${randomBytes(6).toString('hex')}`;
+  const now = new Date().toISOString();
+  const clonedConfig =
+    source.config !== null
+      ? (structuredClone(source.config) as StoredConnectorConfig)
+      : null;
+
+  db.insert(platform)
+    .values({
+      id: newId,
+      name,
+      description: source.description,
+      connectorId: source.connectorId,
+      config: clonedConfig,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .run();
+
+  const binding = resolveStoredConnectorBinding(
+    source.connectorId,
+    clonedConfig,
+  );
+  return toPublicPlatform({
+    id: newId,
+    name,
+    description: source.description,
+    ...binding,
   });
 }
 
