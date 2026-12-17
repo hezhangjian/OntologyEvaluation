@@ -3,14 +3,19 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import type {
-  Dataset,
-  DatasetDocument,
-  DatasetDocumentPage,
-  DatasetPage,
-  DatasetQaPair,
-  DatasetQaPairPage,
-  ImportDatasetQaPairsResp,
+import {
+  DataSourceType,
+  type DataSource,
+  type Dataset,
+  type DatasetDocument,
+  type DatasetDocumentPage,
+  type DatasetPage,
+  type DatasetQaPair,
+  type DatasetQaPairPage,
+  type DatasetTable,
+  type DatasetTableList,
+  type DatasetTablePage,
+  type ImportDatasetQaPairsResp,
 } from '@ontology-evaluation/api/types';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../app.js';
@@ -399,5 +404,141 @@ describe('Dataset documents and QA pairs API', () => {
       page1.items?.map((item) => item.question),
       ['Q-A', 'Q-B'],
     );
+  });
+
+  it('binds tables from data sources, prevents duplicates, blocks deleting referenced data sources, and cascades on dataset deletion', async () => {
+    const srcRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/data-sources',
+      payload: {
+        name: 'Sales PG',
+        type: DataSourceType.postgresql,
+        postgresqlConfig: {
+          host: 'localhost',
+          database: 'sales_db',
+          username: 'postgres',
+        },
+      },
+    });
+    assert.equal(srcRes.statusCode, 201);
+    const source = srcRes.json<DataSource>();
+    assert.ok(source.id);
+
+    const dsRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/datasets',
+      payload: { name: 'Sales Eval' },
+    });
+    assert.equal(dsRes.statusCode, 201);
+    const createdDs = dsRes.json<Dataset>();
+    assert.ok(createdDs.id);
+    assert.equal(createdDs.tableCount, 0);
+
+    const addTablesRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${createdDs.id}/tables`,
+      payload: {
+        dataSourceId: source.id,
+        tables: [
+          {
+            schemaName: 'public',
+            tableName: 'customer',
+          },
+          {
+            schemaName: 'public',
+            tableName: 'order_summary',
+          },
+        ],
+      },
+    });
+    assert.equal(addTablesRes.statusCode, 201);
+    const addedList = addTablesRes.json<DatasetTableList>();
+    assert.equal(addedList.items?.length, 2);
+    const firstTable = addedList.items?.[0];
+    assert.ok(firstTable?.id?.startsWith('tbl_'));
+    assert.equal(firstTable?.dataSourceName, 'Sales PG');
+    assert.equal(firstTable?.schemaName, 'public');
+    assert.equal(firstTable?.tableName, 'customer');
+
+    // Dataset summary reflects tableCount = 2
+    const getDsRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/datasets/${createdDs.id}`,
+    });
+    assert.equal(getDsRes.json<Dataset>().tableCount, 2);
+
+    // Duplicate table binding returns 409 Conflict atomically
+    const dupRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${createdDs.id}/tables`,
+      payload: {
+        dataSourceId: source.id,
+        tables: [
+          {
+            schemaName: 'public',
+            tableName: 'new_table',
+          },
+          {
+            schemaName: 'public',
+            tableName: 'customer',
+          },
+        ],
+      },
+    });
+    assert.equal(dupRes.statusCode, 409);
+
+    // Renaming the DataSource updates dataSourceName returned by dataset tables
+    await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/data-sources/${source.id}`,
+      payload: { name: 'Sales PG Primary' },
+    });
+
+    const listTablesRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/datasets/${createdDs.id}/tables`,
+    });
+    assert.equal(listTablesRes.statusCode, 200);
+    const tablePage = listTablesRes.json<DatasetTablePage>();
+    assert.equal(tablePage.total, 2);
+    assert.equal(tablePage.items?.[0]?.dataSourceName, 'Sales PG Primary');
+    assert.deepEqual(
+      tablePage.items?.map((item) => item.tableName),
+      ['customer', 'order_summary'],
+    );
+
+    const singleTableRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/datasets/${createdDs.id}/tables/${firstTable?.id}`,
+    });
+    assert.equal(singleTableRes.statusCode, 200);
+    assert.equal(singleTableRes.json<DatasetTable>().tableName, 'customer');
+
+    // Deleting an in-use DataSource must return 409 Conflict
+    const blockedDeleteSource = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/data-sources/${source.id}`,
+    });
+    assert.equal(blockedDeleteSource.statusCode, 409);
+
+    // Removing one table updates count to 1
+    const removeOneRes = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/datasets/${createdDs.id}/tables/${firstTable?.id}`,
+    });
+    assert.equal(removeOneRes.statusCode, 204);
+
+    // Deleting the Dataset cascades dataset_table rows, unblocking DataSource deletion
+    const deleteDsRes = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/datasets/${createdDs.id}`,
+    });
+    assert.equal(deleteDsRes.statusCode, 204);
+
+    const unblockedDeleteSource = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/data-sources/${source.id}`,
+    });
+    assert.equal(unblockedDeleteSource.statusCode, 204);
   });
 });

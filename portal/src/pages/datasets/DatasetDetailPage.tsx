@@ -11,6 +11,7 @@ import {
   FileText,
   MessageSquareText,
   Pencil,
+  Table2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
@@ -18,10 +19,11 @@ import { usePageBreadcrumbs } from "@/components/app-header/BreadcrumbContext";
 import { DatasetDocumentsTab } from "./DatasetDocumentsTab";
 import { DatasetFormModal, type DatasetFormValues } from "./DatasetFormModal";
 import { DatasetQaPairsTab } from "./DatasetQaPairsTab";
+import { DatasetTablesTab } from "./DatasetTablesTab";
 import { extractDatasetApiError } from "./dataset-utils";
 import "./DatasetsPage.css";
 
-type DatasetDetailTabKey = "documents" | "qaPairs";
+type DatasetDetailTabKey = "documents" | "tables" | "qaPairs";
 
 export function DatasetDetailPage() {
   const { datasetId = "" } = useParams();
@@ -166,6 +168,24 @@ export function DatasetDetailPage() {
             </button>
 
             <button
+              aria-selected={activeTab === "tables"}
+              className={
+                activeTab === "tables"
+                  ? "datasets-tab is-active"
+                  : "datasets-tab"
+              }
+              onClick={() => setActiveTab("tables")}
+              role="tab"
+              type="button"
+            >
+              <Table2 aria-hidden="true" size={15} />
+              <span>{t("datasets.tables.tabLabel")}</span>
+              <span className="datasets-tab-badge">
+                {dataset.tableCount ?? 0}
+              </span>
+            </button>
+
+            <button
               aria-selected={activeTab === "qaPairs"}
               className={
                 activeTab === "qaPairs"
@@ -186,6 +206,11 @@ export function DatasetDetailPage() {
 
           {activeTab === "documents" ? (
             <DatasetDocumentsTab
+              datasetId={datasetId}
+              onChanged={() => void loadDataset()}
+            />
+          ) : activeTab === "tables" ? (
+            <DatasetTablesTab
               datasetId={datasetId}
               onChanged={() => void loadDataset()}
             />

@@ -8,6 +8,7 @@ import type {
   CreateDataSourceReq,
   CreateDatasetQaPairReq,
   CreateDatasetReq,
+  CreateDatasetTablesReq,
   CreatePlatformReq,
   DataSource,
   DataSourcePage,
@@ -18,12 +19,16 @@ import type {
   DatasetPage,
   DatasetQaPair,
   DatasetQaPairPage,
+  DatasetTable,
+  DatasetTableList,
+  DatasetTablePage,
   ImportDatasetQaPairsBody,
   ImportDatasetQaPairsResp,
   ListConnectorsParams,
   ListDataSourcesParams,
   ListDatasetDocumentsParams,
   ListDatasetQaPairsParams,
+  ListDatasetTablesParams,
   ListDatasetsParams,
   ListLlmModelsReq,
   ListPlatformsParams,
@@ -567,6 +572,118 @@ export const downloadDatasetDocument = async (datasetId: string,
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getListDatasetTablesUrl = (datasetId: string,
+    params?: ListDatasetTablesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/datasets/${datasetId}/tables?${stringifiedParams}` : `/api/v1/datasets/${datasetId}/tables`
+}
+
+/**
+ * Lists Dataset Tables with pagination.
+ * @summary List Dataset Tables
+ */
+export const listDatasetTables = async (datasetId: string,
+    params?: ListDatasetTablesParams, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetTablePage> => {
+
+  return apiFetch<DatasetTablePage>(getListDatasetTablesUrl(datasetId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getCreateDatasetTablesUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/tables`
+}
+
+/**
+ * Adds one or more tables from a DataSource to a Dataset.
+ * @summary Add Dataset Tables
+ */
+export const createDatasetTables = async (datasetId: string,
+    createDatasetTablesReq: CreateDatasetTablesReq, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetTableList> => {
+
+  return apiFetch<DatasetTableList>(getCreateDatasetTablesUrl(datasetId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createDatasetTablesReq, options?.headers)
+  }
+);}
+
+
+
+export const getGetDatasetTableUrl = (datasetId: string,
+    tableId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/tables/${tableId}`
+}
+
+/**
+ * Gets a Dataset Table.
+ * @summary Get a Dataset Table
+ */
+export const getDatasetTable = async (datasetId: string,
+    tableId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetTable> => {
+
+  return apiFetch<DatasetTable>(getGetDatasetTableUrl(datasetId,tableId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getDeleteDatasetTableUrl = (datasetId: string,
+    tableId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/tables/${tableId}`
+}
+
+/**
+ * Removes a Dataset Table from a Dataset.
+ * @summary Delete a Dataset Table
+ */
+export const deleteDatasetTable = async (datasetId: string,
+    tableId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteDatasetTableUrl(datasetId,tableId),
+  {
+    ...options,
+    method: 'DELETE'
 
 
   }

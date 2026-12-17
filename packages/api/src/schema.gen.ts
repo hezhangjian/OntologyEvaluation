@@ -262,6 +262,7 @@ export interface Dataset {
   name?: string;
   description?: string;
   documentCount?: number;
+  tableCount?: number;
   qaPairCount?: number;
 }
 
@@ -284,6 +285,54 @@ export interface DatasetDocument {
 
 export interface DatasetDocumentPage {
   items?: DatasetDocument[];
+  total?: number;
+  limit?: number;
+  offset?: number;
+}
+
+export interface CreateDatasetTableItemReq {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  schemaName: string;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  tableName: string;
+}
+
+export interface CreateDatasetTablesReq {
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  dataSourceId: string;
+  /**
+     * @minItems 1
+     * @maxItems 200
+     */
+  tables: CreateDatasetTableItemReq[];
+}
+
+export interface DatasetTable {
+  id?: string;
+  datasetId?: string;
+  dataSourceId?: string;
+  dataSourceName?: string;
+  dataSourceType?: DataSourceType;
+  schemaName?: string;
+  tableName?: string;
+  createdAt?: string;
+}
+
+export interface DatasetTableList {
+  items?: DatasetTable[];
+}
+
+export interface DatasetTablePage {
+  items?: DatasetTable[];
   total?: number;
   limit?: number;
   offset?: number;
@@ -619,6 +668,16 @@ export type ListDatasetDocumentsParams = {
 
 export type UploadDatasetDocumentBody = {
   file: Blob | File;
+};
+
+export type ListDatasetTablesParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** @minimum 0 */
+  offset?: OffsetParameter;
 };
 
 export type ListDatasetQaPairsParams = {

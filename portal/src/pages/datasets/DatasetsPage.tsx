@@ -226,6 +226,7 @@ export function DatasetsPage() {
                 <span>
                   {t("datasets.summaryCounts", {
                     documentCount: dataset.documentCount ?? 0,
+                    tableCount: dataset.tableCount ?? 0,
                     qaPairCount: dataset.qaPairCount ?? 0,
                   })}
                 </span>
