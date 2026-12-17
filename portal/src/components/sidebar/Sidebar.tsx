@@ -59,14 +59,21 @@ export function Sidebar() {
     >
       <div className="sidebar-header">
         {!collapsed && (
-          <Link className="sidebar-brand" to="/">
+          <Link
+            aria-label="Ontology Evaluation"
+            className="sidebar-brand"
+            to="/"
+          >
             <img
               alt=""
               aria-hidden="true"
               className="sidebar-logo"
               src="/ontology-evaluation-icon.svg"
             />
-            <span className="sidebar-title">Ontology Evaluation</span>
+            <span aria-hidden="true" className="sidebar-title">
+              <span>Ontology</span>
+              <span>Evaluation</span>
+            </span>
           </Link>
         )}
 

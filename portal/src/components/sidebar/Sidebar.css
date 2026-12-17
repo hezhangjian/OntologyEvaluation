@@ -45,12 +45,19 @@
 }
 
 .sidebar-title {
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: -0.01em;
-  line-height: 1.2;
+  line-height: 13px;
+}
+
+.sidebar-title > span {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
