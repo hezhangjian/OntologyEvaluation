@@ -16,6 +16,7 @@ import {
 } from './data-source-inspector.js';
 import {
   createDataSource,
+  DataSourceInUseError,
   deleteDataSource,
   ensureDataSourceTable,
   getDataSource,
@@ -207,10 +208,17 @@ export async function registerDataSourceRoutes(
     '/api/v1/data-sources/:dataSourceId',
     { schema: { params: dataSourceIdParamsSchema } },
     async (request, reply) => {
-      if (!deleteDataSource(app.db, request.params.dataSourceId)) {
-        return reply.code(404).send({ message: 'Data source not found.' });
+      try {
+        if (!deleteDataSource(app.db, request.params.dataSourceId)) {
+          return reply.code(404).send({ message: 'Data source not found.' });
+        }
+        return reply.code(204).send();
+      } catch (error) {
+        if (error instanceof DataSourceInUseError) {
+          return reply.code(409).send({ message: error.message });
+        }
+        throw error;
       }
-      return reply.code(204).send();
     },
   );
 

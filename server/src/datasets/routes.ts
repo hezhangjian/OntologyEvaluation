@@ -3,6 +3,7 @@ import {
   DatasetQaPairImportMode,
   type CreateDatasetQaPairReq,
   type CreateDatasetReq,
+  type CreateDatasetTablesReq,
   type DatasetDocument,
   type UpdateDatasetQaPairReq,
   type UpdateDatasetReq,
@@ -42,6 +43,12 @@ import {
 } from './qa-pair-store.js';
 import { ensureDatasetTables } from './schema.js';
 import { openDocumentReadStream } from './storage.js';
+import {
+  createDatasetTables,
+  deleteDatasetTable,
+  getDatasetTable,
+  listDatasetTables,
+} from './table-store.js';
 
 const paginationQuerystringSchema = {
   type: 'object',
@@ -65,6 +72,53 @@ const datasetDocumentParamsSchema = {
   properties: {
     datasetId: { type: 'string', minLength: 1, maxLength: 32 },
     documentId: { type: 'string', minLength: 1, maxLength: 32 },
+  },
+} as const;
+
+const datasetTableParamsSchema = {
+  type: 'object',
+  required: ['datasetId', 'tableId'],
+  properties: {
+    datasetId: { type: 'string', minLength: 1, maxLength: 32 },
+    tableId: { type: 'string', minLength: 1, maxLength: 32 },
+  },
+} as const;
+
+const createDatasetTablesBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['dataSourceId', 'tables'],
+  properties: {
+    dataSourceId: {
+      type: 'string',
+      minLength: 1,
+      maxLength: 32,
+      pattern: '\\S',
+    },
+    tables: {
+      type: 'array',
+      minItems: 1,
+      maxItems: 200,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['schemaName', 'tableName'],
+        properties: {
+          schemaName: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 128,
+            pattern: '\\S',
+          },
+          tableName: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 128,
+            pattern: '\\S',
+          },
+        },
+      },
+    },
   },
 } as const;
 
@@ -385,6 +439,87 @@ export async function registerDatasetRoutes(
         return reply
           .code(404)
           .send({ message: 'Dataset document not found.' });
+      }
+      return reply.code(204).send();
+    },
+  );
+
+  app.get<{
+    Params: { datasetId: string };
+    Querystring: { limit: number; offset: number };
+  }>(
+    '/api/v1/datasets/:datasetId/tables',
+    {
+      schema: {
+        params: datasetIdParamsSchema,
+        querystring: paginationQuerystringSchema,
+      },
+    },
+    async (request, reply) => {
+      const page = listDatasetTables(
+        app.db,
+        request.params.datasetId,
+        request.query.limit,
+        request.query.offset,
+      );
+      return page ?? reply.code(404).send({ message: 'Dataset not found.' });
+    },
+  );
+
+  app.post<{
+    Params: { datasetId: string };
+    Body: CreateDatasetTablesReq;
+  }>(
+    '/api/v1/datasets/:datasetId/tables',
+    {
+      schema: {
+        params: datasetIdParamsSchema,
+        body: createDatasetTablesBodySchema,
+      },
+    },
+    async (request, reply) => {
+      try {
+        const created = createDatasetTables(
+          app.db,
+          request.params.datasetId,
+          request.body,
+        );
+        return reply.code(201).send(created);
+      } catch (error) {
+        return handleDatasetRouteError(error, reply);
+      }
+    },
+  );
+
+  app.get<{ Params: { datasetId: string; tableId: string } }>(
+    '/api/v1/datasets/:datasetId/tables/:tableId',
+    { schema: { params: datasetTableParamsSchema } },
+    async (request, reply) => {
+      const found = getDatasetTable(
+        app.db,
+        request.params.datasetId,
+        request.params.tableId,
+      );
+      return (
+        found ?? reply.code(404).send({ message: 'Dataset table not found.' })
+      );
+    },
+  );
+
+  app.delete<{ Params: { datasetId: string; tableId: string } }>(
+    '/api/v1/datasets/:datasetId/tables/:tableId',
+    { schema: { params: datasetTableParamsSchema } },
+    async (request, reply) => {
+      if (
+        !deleteDatasetTable(
+          app.db,
+          request.params.datasetId,
+          request.params.tableId,
+        )
+      ) {
+        return reply
+          .code(404)
+          .send({ message: 'Dataset table not found.' });
       }
       return reply.code(204).send();
     },

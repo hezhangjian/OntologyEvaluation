@@ -175,6 +175,8 @@ paths:
           description: Deleted DataSource.
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /api/v1/data-sources/{dataSourceId}/tables:
     parameters:
@@ -395,6 +397,86 @@ paths:
               schema:
                 type: string
                 format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/tables:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      tags:
+        - Dataset
+      operationId: listDatasetTables
+      summary: List Dataset Tables
+      description: Lists Dataset Tables with pagination.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated Dataset Tables.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetTablePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags:
+        - Dataset
+      operationId: createDatasetTables
+      summary: Add Dataset Tables
+      description: Adds one or more tables from a DataSource to a Dataset.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDatasetTablesReq"
+      responses:
+        "201":
+          description: Added Dataset Tables.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetTableList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/datasets/{datasetId}/tables/{tableId}:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/TableId"
+    get:
+      tags:
+        - Dataset
+      operationId: getDatasetTable
+      summary: Get a Dataset Table
+      description: Gets a Dataset Table.
+      responses:
+        "200":
+          description: Dataset Table.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetTable"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags:
+        - Dataset
+      operationId: deleteDatasetTable
+      summary: Delete a Dataset Table
+      description: Removes a Dataset Table from a Dataset.
+      responses:
+        "204":
+          description: Deleted Dataset Table.
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -729,6 +811,13 @@ components:
         maxLength: 32
     DocumentId:
       name: documentId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
+    TableId:
+      name: tableId
       in: path
       required: true
       schema:
@@ -1101,6 +1190,8 @@ components:
           type: string
         documentCount:
           type: integer
+        tableCount:
+          type: integer
         qaPairCount:
           type: integer
 
@@ -1143,6 +1234,80 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DatasetDocument"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreateDatasetTableItemReq:
+      type: object
+      required:
+        - schemaName
+        - tableName
+      properties:
+        schemaName:
+          type: string
+          minLength: 1
+          maxLength: 128
+        tableName:
+          type: string
+          minLength: 1
+          maxLength: 128
+
+    CreateDatasetTablesReq:
+      type: object
+      required:
+        - dataSourceId
+        - tables
+      properties:
+        dataSourceId:
+          type: string
+          minLength: 1
+          maxLength: 32
+        tables:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/CreateDatasetTableItemReq"
+
+    DatasetTable:
+      type: object
+      properties:
+        id:
+          type: string
+        datasetId:
+          type: string
+        dataSourceId:
+          type: string
+        dataSourceName:
+          type: string
+        dataSourceType:
+          $ref: "#/components/schemas/DataSourceType"
+        schemaName:
+          type: string
+        tableName:
+          type: string
+        createdAt:
+          type: string
+
+    DatasetTableList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetTable"
+
+    DatasetTablePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetTable"
         total:
           type: integer
         limit:

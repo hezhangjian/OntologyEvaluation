@@ -181,7 +181,45 @@ export function updateDataSource(
   });
 }
 
+export class DataSourceInUseError extends Error {
+  constructor(
+    message = 'Cannot delete data source because it is referenced by one or more dataset tables.',
+  ) {
+    super(message);
+    this.name = 'DataSourceInUseError';
+  }
+}
+
+function isForeignKeyConstraintError(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 4 && current; depth += 1) {
+    if (current instanceof Error) {
+      if (current.message.includes('FOREIGN KEY constraint failed')) {
+        return true;
+      }
+      if (
+        'errcode' in current &&
+        typeof current.errcode === 'number' &&
+        current.errcode === 787
+      ) {
+        return true;
+      }
+      current = current.cause;
+    } else {
+      break;
+    }
+  }
+  return false;
+}
+
 export function deleteDataSource(db: AppDatabase, id: string): boolean {
-  const result = db.delete(dataSource).where(eq(dataSource.id, id)).run();
-  return result.changes > 0;
+  try {
+    const result = db.delete(dataSource).where(eq(dataSource.id, id)).run();
+    return result.changes > 0;
+  } catch (error) {
+    if (isForeignKeyConstraintError(error)) {
+      throw new DataSourceInUseError();
+    }
+    throw error;
+  }
 }
