@@ -8,21 +8,20 @@ import {
 } from "react";
 import {
   deleteDatasetDocument,
-  downloadDatasetDocument,
   getDownloadDatasetDocumentUrl,
   listDatasetDocuments,
   uploadDatasetDocument,
 } from "@ontology-evaluation/api/client";
 import type { DatasetDocument } from "@ontology-evaluation/api/types";
-import { Download, Eye, FileText, Trash2, Upload, X } from "lucide-react";
+import { Download, Eye, FileText, Trash2, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { DatasetDocumentPreviewModal } from "./DatasetDocumentPreviewModal";
 import {
-  MAX_INLINE_PREVIEW_BYTES,
   extractDatasetApiError,
   formatFileSize,
   formatTimestamp,
-  isTextPreviewableDocument,
 } from "./dataset-utils";
+import { getDocumentPreviewKind } from "./document-preview";
 
 const PAGE_SIZE = 50;
 
@@ -47,9 +46,6 @@ export function DatasetDocumentsTab({
   const [error, setError] = useState<string | null>(null);
 
   const [previewDoc, setPreviewDoc] = useState<DatasetDocument | null>(null);
-  const [previewText, setPreviewText] = useState("");
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewError, setPreviewError] = useState<string | null>(null);
 
   const loadDocuments = useCallback(
     async (targetOffset: number) => {
@@ -147,33 +143,6 @@ export function DatasetDocumentsTab({
       setError(
         extractDatasetApiError(err, t("datasets.documents.deleteError")),
       );
-    }
-  };
-
-  const handleOpenPreview = async (doc: DatasetDocument) => {
-    if (!doc.id) {
-      return;
-    }
-    setPreviewDoc(doc);
-    setPreviewText("");
-    setPreviewError(null);
-
-    if ((doc.sizeBytes ?? 0) > MAX_INLINE_PREVIEW_BYTES) {
-      setPreviewError(t("datasets.documents.previewTooLarge"));
-      return;
-    }
-
-    setPreviewLoading(true);
-    try {
-      const blob = await downloadDatasetDocument(datasetId, doc.id);
-      const content = await blob.text();
-      setPreviewText(content);
-    } catch (err) {
-      setPreviewError(
-        extractDatasetApiError(err, t("datasets.documents.previewError")),
-      );
-    } finally {
-      setPreviewLoading(false);
     }
   };
 
@@ -292,10 +261,8 @@ export function DatasetDocumentsTab({
               </thead>
               <tbody>
                 {items.map((doc) => {
-                  const canPreview = isTextPreviewableDocument(
-                    doc.fileName,
-                    doc.mimeType,
-                  );
+                  const canPreview =
+                    getDocumentPreviewKind(doc.fileName, doc.mimeType) !== null;
                   return (
                     <tr key={doc.id}>
                       <td>
@@ -325,7 +292,7 @@ export function DatasetDocumentsTab({
                             <button
                               aria-label={t("datasets.documents.previewAction")}
                               className="datasets-icon-btn"
-                              onClick={() => void handleOpenPreview(doc)}
+                              onClick={() => setPreviewDoc(doc)}
                               title={t("datasets.documents.previewAction")}
                               type="button"
                             >
@@ -399,64 +366,11 @@ export function DatasetDocumentsTab({
       )}
 
       {previewDoc && (
-        <div
-          className="datasets-modal-backdrop"
-          onClick={() => setPreviewDoc(null)}
-          role="presentation"
-        >
-          <div
-            aria-modal="true"
-            className="datasets-modal datasets-modal-wide"
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-          >
-            <div className="datasets-modal-header">
-              <h2 className="datasets-modal-title" title={previewDoc.fileName}>
-                {previewDoc.fileName}
-              </h2>
-              <button
-                aria-label={t("datasets.close")}
-                className="datasets-icon-btn"
-                onClick={() => setPreviewDoc(null)}
-                type="button"
-              >
-                <X aria-hidden="true" size={16} />
-              </button>
-            </div>
-
-            {previewLoading ? (
-              <div className="datasets-state">
-                {t("datasets.documents.previewLoading")}
-              </div>
-            ) : previewError ? (
-              <div className="datasets-error" role="alert">
-                <span>{previewError}</span>
-              </div>
-            ) : (
-              <pre className="datasets-preview-code">{previewText}</pre>
-            )}
-
-            <div className="datasets-modal-actions">
-              {previewDoc.id && (
-                <a
-                  className="datasets-btn datasets-btn-secondary"
-                  download
-                  href={getDownloadDatasetDocumentUrl(datasetId, previewDoc.id)}
-                >
-                  <Download aria-hidden="true" size={14} />
-                  <span>{t("datasets.documents.downloadAction")}</span>
-                </a>
-              )}
-              <button
-                className="datasets-btn datasets-btn-primary"
-                onClick={() => setPreviewDoc(null)}
-                type="button"
-              >
-                {t("datasets.close")}
-              </button>
-            </div>
-          </div>
-        </div>
+        <DatasetDocumentPreviewModal
+          datasetId={datasetId}
+          doc={previewDoc}
+          onClose={() => setPreviewDoc(null)}
+        />
       )}
     </div>
   );

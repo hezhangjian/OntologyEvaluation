@@ -541,4 +541,61 @@ describe('Dataset documents and QA pairs API', () => {
     });
     assert.equal(unblockedDeleteSource.statusCode, 204);
   });
+
+  it('infers canonical MIME types for office and pdf documents on upload', async () => {
+    const createRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/datasets',
+      payload: { name: 'Office Docs' },
+    });
+    assert.equal(createRes.statusCode, 201);
+    const dataset = createRes.json<Dataset>();
+    assert.ok(dataset.id);
+
+    const samples = [
+      {
+        fileName: 'spec.docx',
+        expectedMime:
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      },
+      {
+        fileName: 'metrics.xlsx',
+        expectedMime:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+      {
+        fileName: 'deck.pptx',
+        expectedMime:
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      },
+      {
+        fileName: 'manual.pdf',
+        expectedMime: 'application/pdf',
+      },
+    ];
+
+    const datasetId = dataset.id;
+
+    for (const sample of samples) {
+      const uploadPayload = buildMultipartPayload([
+        {
+          name: 'file',
+          fileName: sample.fileName,
+          contentType: 'application/octet-stream',
+          content: Buffer.from(`dummy-${sample.fileName}`, 'utf8'),
+        },
+      ]);
+      const uploadRes = await app.inject({
+        method: 'POST',
+        url: `/api/v1/datasets/${datasetId}/documents`,
+        headers: {
+          'content-type': `multipart/form-data; boundary=${uploadPayload.boundary}`,
+        },
+        payload: uploadPayload.body,
+      });
+      assert.equal(uploadRes.statusCode, 201);
+      const uploaded = uploadRes.json<DatasetDocument>();
+      assert.equal(uploaded.mimeType, sample.expectedMime);
+    }
+  });
 });

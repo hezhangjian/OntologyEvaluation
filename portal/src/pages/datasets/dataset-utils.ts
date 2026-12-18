@@ -1,23 +1,6 @@
 import { ApiError } from "@ontology-evaluation/api/client";
 import type { DatasetQaPair } from "@ontology-evaluation/api/types";
 
-const TEXT_PREVIEW_EXTENSIONS = new Set([
-  ".csv",
-  ".htm",
-  ".html",
-  ".json",
-  ".jsonl",
-  ".markdown",
-  ".md",
-  ".tsv",
-  ".txt",
-  ".xml",
-  ".yaml",
-  ".yml",
-]);
-
-export const MAX_INLINE_PREVIEW_BYTES = 2 * 1024 * 1024;
-
 export function extractDatasetApiError(
   error: unknown,
   fallback: string,
@@ -62,28 +45,6 @@ export function formatTimestamp(iso?: string, locale?: string): string {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
-}
-
-export function isTextPreviewableDocument(
-  fileName?: string,
-  mimeType?: string,
-): boolean {
-  const lowerMime = (mimeType ?? "").toLowerCase();
-  if (
-    lowerMime.startsWith("text/") ||
-    lowerMime.includes("json") ||
-    lowerMime.includes("yaml") ||
-    lowerMime.includes("xml")
-  ) {
-    return true;
-  }
-
-  const lowerName = (fileName ?? "").toLowerCase();
-  const dotIdx = lowerName.lastIndexOf(".");
-  if (dotIdx < 0) {
-    return false;
-  }
-  return TEXT_PREVIEW_EXTENSIONS.has(lowerName.slice(dotIdx));
 }
 
 function escapeCsvCell(value: string): string {
