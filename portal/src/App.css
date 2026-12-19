@@ -15,3 +15,30 @@
   flex: 1;
   min-width: 0;
 }
+
+@media print {
+  .sidebar,
+  .app-header,
+  .oe-header-actions,
+  .rpt-toolbar,
+  .rpt-compare-picker {
+    display: none !important;
+  }
+
+  .app-shell,
+  .app-workspace,
+  .app-content,
+  .oe-page {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .oe-card {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+}

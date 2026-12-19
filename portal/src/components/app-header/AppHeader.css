@@ -9,6 +9,41 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.app-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.app-header-mobile-menu {
+  display: none;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.app-header-mobile-menu:hover {
+  background: var(--control-hover-bg);
+}
+
+@media (max-width: 768px) {
+  .app-header {
+    padding: 0 12px;
+  }
+
+  .app-header-mobile-menu {
+    display: grid;
+  }
+}
+
 .app-header-breadcrumbs {
   min-width: 0;
   overflow: hidden;

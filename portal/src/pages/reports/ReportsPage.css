@@ -59,6 +59,13 @@
   width: 176px;
 }
 
+.reports-toolbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .reports-count {
   color: var(--text-muted);
   font-size: 13px;
@@ -108,15 +115,21 @@
   background: var(--control-hover-bg);
 }
 
+.reports-table th.is-checkbox,
+.reports-table td.is-checkbox {
+  width: 36px;
+  padding-right: 4px;
+}
+
 .reports-table th.is-created,
 .reports-table td.is-created {
-  width: 176px;
+  width: 172px;
   white-space: nowrap;
 }
 
 .reports-table th.is-actions,
 .reports-table td.is-actions {
-  width: 72px;
+  width: 148px;
   text-align: right;
   white-space: nowrap;
 }
@@ -152,8 +165,13 @@
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1.4;
+  text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.reports-name:hover {
+  text-decoration: underline;
 }
 
 .reports-sub {
@@ -281,6 +299,22 @@
     background-color 140ms ease,
     border-color 140ms ease,
     color 140ms ease;
+}
+
+.reports-btn-primary {
+  border: 1px solid var(--text-primary);
+  color: var(--surface-canvas);
+  background: var(--text-primary);
+}
+
+.reports-btn-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.reports-btn-primary:disabled,
+.reports-btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .reports-btn-secondary {
