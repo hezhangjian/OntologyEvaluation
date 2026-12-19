@@ -1,4 +1,23 @@
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+
+export interface FileDownloadPayload {
+  fileName: string;
+  mimeType: string;
+  content: Buffer;
+}
+
+export function sendFileDownload(
+  reply: FastifyReply,
+  file: FileDownloadPayload,
+) {
+  return reply
+    .code(200)
+    .header('Content-Type', file.mimeType)
+    .header('Content-Length', String(file.content.byteLength))
+    .header('X-Content-Type-Options', 'nosniff')
+    .header('Content-Disposition', buildContentDisposition(file.fileName))
+    .send(file.content);
+}
 
 export const paginationQuerystringSchema = {
   type: 'object',

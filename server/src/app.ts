@@ -46,8 +46,8 @@ export async function buildApp(
   await app.register(fastifyMultipart, {
     limits: {
       fileSize: MAX_DOCUMENT_SIZE_BYTES,
-      files: 1,
-      fields: 8,
+      files: 2,
+      fields: 12,
     },
   });
 

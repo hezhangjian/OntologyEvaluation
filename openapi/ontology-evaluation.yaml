@@ -17,7 +17,7 @@ tags:
   - name: Platform
     description: Ontology platforms.
   - name: Report
-    description: Evaluation reports.
+    description: Before-vs-after ontology evaluation reports, comparisons, exports, and analytics.
   - name: Task
     description: End-to-end ontology evaluation tasks.
   - name: Setting
@@ -1118,77 +1118,6 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /api/v1/reports:
-    get:
-      tags:
-        - Report
-      operationId: listReports
-      summary: List Reports
-      description: Lists Reports with pagination.
-      parameters:
-        - $ref: "#/components/parameters/Limit"
-        - $ref: "#/components/parameters/Offset"
-      responses:
-        "200":
-          description: Paginated Reports.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ReportPage"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-    post:
-      tags:
-        - Report
-      operationId: createReport
-      summary: Create a Report
-      description: Creates a Report.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateReportReq"
-      responses:
-        "201":
-          description: Created Report.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Report"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-
-  /api/v1/reports/{reportId}:
-    parameters:
-      - $ref: "#/components/parameters/ReportId"
-    get:
-      tags:
-        - Report
-      operationId: getReport
-      summary: Get a Report
-      description: Gets a Report.
-      responses:
-        "200":
-          description: Report.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Report"
-        "404":
-          $ref: "#/components/responses/NotFound"
-    delete:
-      tags:
-        - Report
-      operationId: deleteReport
-      summary: Delete a Report
-      description: Deletes a Report.
-      responses:
-        "204":
-          description: Deleted Report.
-        "404":
-          $ref: "#/components/responses/NotFound"
-
   /api/v1/tasks:
     get:
       tags:
@@ -1535,6 +1464,346 @@ paths:
                 $ref: "#/components/schemas/SynthesizeOntologyFromCsvResp"
         "400":
           $ref: "#/components/responses/BadRequest"
+
+  /api/v1/analytics/overview:
+    get:
+      tags:
+        - Report
+      operationId: getAnalyticsOverview
+      summary: Get Workspace Analytics Overview
+      description: Aggregates accuracy trends, platform benchmark leaderboards, category/difficulty matrices, and recurring hard QA pairs across archived Reports.
+      responses:
+        "200":
+          description: Aggregated workspace analytics overview.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsOverview"
+
+  /api/v1/reports:
+    get:
+      tags:
+        - Report
+      operationId: listReports
+      summary: List Reports
+      description: Lists Before-vs-After Evaluation Reports with pagination and optional search.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Search"
+      responses:
+        "200":
+          description: Paginated Reports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+    post:
+      tags:
+        - Report
+      operationId: createReport
+      summary: Create a Direct Report
+      description: Directly creates and grades a Before-vs-After Evaluation Report (used by external scripts and MCP write_report).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportReq"
+      responses:
+        "201":
+          description: Created and graded Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/batch-delete:
+    post:
+      tags:
+        - Report
+      operationId: batchDeleteReports
+      summary: Batch Delete Reports
+      description: Deletes multiple Reports atomically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchDeleteReportsReq"
+      responses:
+        "200":
+          description: Batch delete result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDeleteReportsResp"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/reports/imports:
+    post:
+      tags:
+        - Report
+      operationId: importReports
+      summary: Import Reports from File
+      description: Imports one or more Reports from a JSON report, JSON bundle, standalone .oeval.html report, or CSV answer sheet.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                name:
+                  type: string
+                  maxLength: 32
+                platformName:
+                  type: string
+                  maxLength: 32
+                datasetId:
+                  type: string
+                  maxLength: 32
+                datasetName:
+                  type: string
+                  maxLength: 32
+                regrade:
+                  type: string
+      responses:
+        "201":
+          description: Imported Report snapshot(s).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportImportResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/comparisons:
+    post:
+      tags:
+        - Report
+      operationId: compareReports
+      summary: Compare Multiple Reports Side by Side
+      description: Aligns 2 to 6 Reports by QA pair ID or normalized question text and computes pairwise McNemar significance against the baseline Report.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompareReportsReq"
+      responses:
+        "200":
+          description: Multi-report side-by-side comparison matrix.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportComparison"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/bundle-exports:
+    post:
+      tags:
+        - Report
+      operationId: exportReportBundle
+      summary: Export Multi-Report Portable Bundle
+      description: Packages 1 to 50 Reports into a portable JSON bundle envelope.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportReportBundleReq"
+      responses:
+        "200":
+          description: Portable Report bundle.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportBundle"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/{reportId}:
+    get:
+      tags:
+        - Report
+      operationId: getReport
+      summary: Get a Report
+      description: Gets a full Report including per-question comparisons and generated ontology text.
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "200":
+          description: Report detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags:
+        - Report
+      operationId: updateReport
+      summary: Update Report Metadata
+      description: Updates a Report's name, tags, or review notes.
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReportReq"
+      responses:
+        "200":
+          description: Updated Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags:
+        - Report
+      operationId: deleteReport
+      summary: Delete a Report
+      description: Deletes a Report.
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "204":
+          description: Report deleted.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/{reportId}/exports:
+    get:
+      tags:
+        - Report
+      operationId: exportReport
+      summary: Download Single Report File
+      description: Downloads a Report in json, markdown, csv, or standalone .oeval.html format.
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+        - name: format
+          in: query
+          schema:
+            $ref: "#/components/schemas/ReportExportFormat"
+      responses:
+        "200":
+          description: Exported Report file.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/{reportId}/items/{qaPairId}:
+    patch:
+      tags:
+        - Report
+      operationId: updateReportItemReview
+      summary: Override Item Grade (Human-in-the-Loop Review)
+      description: Applies human reviewer overrides to a single QA comparison item and recomputes Report summary metrics.
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+        - $ref: "#/components/parameters/QaPairId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReportItemReviewReq"
+      responses:
+        "200":
+          description: Updated Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/{reportId}/regrades:
+    post:
+      tags:
+        - Report
+      operationId: regradeReport
+      summary: Regrade Report with Active Judge
+      description: Re-runs grading across a Report's stored answers using the active Judge settings while optionally preserving human-reviewed overrides.
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegradeReportReq"
+      responses:
+        "200":
+          description: Regraded Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/{reportId}/failure-datasets:
+    post:
+      tags:
+        - Report
+      operationId: createFailureDatasetFromReport
+      summary: Extract Hard-Case Regression Dataset from Report
+      description: Creates a new Dataset containing failing or regressed QA pairs (and optionally copies source Dataset Documents).
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFailureDatasetReq"
+      responses:
+        "201":
+          description: Created hard-case Dataset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
 components:
   parameters:
@@ -2932,77 +3201,6 @@ components:
           items:
             $ref: "#/components/schemas/LlmModel"
 
-    Report:
-      type: object
-      properties:
-        id:
-          type: string
-        name:
-          type: string
-        evaluationName:
-          type: string
-        platformId:
-          type: string
-        platformName:
-          type: string
-        connectorId:
-          $ref: "#/components/schemas/ConnectorId"
-        datasetId:
-          type: string
-        datasetName:
-          type: string
-        createdAt:
-          type: string
-
-    CreateReportReq:
-      type: object
-      required:
-        - name
-        - platformId
-        - platformName
-        - datasetId
-        - datasetName
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 128
-        evaluationName:
-          type: string
-          maxLength: 128
-        platformId:
-          type: string
-          minLength: 1
-          maxLength: 32
-        platformName:
-          type: string
-          minLength: 1
-          maxLength: 64
-        connectorId:
-          $ref: "#/components/schemas/ConnectorId"
-        datasetId:
-          type: string
-          minLength: 1
-          maxLength: 32
-        datasetName:
-          type: string
-          minLength: 1
-          maxLength: 64
-
-    ReportPage:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/Report"
-        total:
-          type: integer
-        limit:
-          type: integer
-        offset:
-          type: integer
-
     TaskStatus:
       type: string
       enum:
@@ -3515,3 +3713,783 @@ components:
           type: integer
         analysis:
           $ref: "#/components/schemas/OntologyAnalysis"
+
+    AnswerChangeKind:
+      type: string
+      enum:
+        - improved
+        - unchanged
+        - regressed
+
+    JudgeMode:
+      type: string
+      enum:
+        - text
+        - llm
+
+    ReportSourceType:
+      type: string
+      enum:
+        - evaluation
+        - imported
+        - mcp
+
+    ReportExportFormat:
+      type: string
+      enum:
+        - json
+        - markdown
+        - csv
+        - html
+
+    QualityGateConfigInput:
+      type: object
+      properties:
+        minAfterAccuracy:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+        minUplift:
+          type: number
+          minimum: -1
+          maximum: 1
+          nullable: true
+        maxRegressions:
+          type: integer
+          minimum: 0
+          nullable: true
+        minOntologyQualityScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+
+    QualityGateConfig:
+      type: object
+      properties:
+        minAfterAccuracy:
+          type: number
+        minUplift:
+          type: number
+        maxRegressions:
+          type: integer
+        minOntologyQualityScore:
+          type: integer
+
+    QualityGateResult:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        passed:
+          type: boolean
+        reasons:
+          type: array
+          items:
+            type: string
+
+    ReportDimensionMetric:
+      type: object
+      properties:
+        label:
+          type: string
+        total:
+          type: integer
+        beforeAccuracy:
+          type: number
+        afterAccuracy:
+          type: number
+        accuracyDelta:
+          type: number
+
+    ReportSummary:
+      type: object
+      properties:
+        totalQuestions:
+          type: integer
+        beforeCorrectCount:
+          type: integer
+        beforePartialCount:
+          type: integer
+        beforeWrongCount:
+          type: integer
+        beforeAccuracy:
+          type: number
+        beforeAvgScore:
+          type: number
+        afterCorrectCount:
+          type: integer
+        afterPartialCount:
+          type: integer
+        afterWrongCount:
+          type: integer
+        afterAccuracy:
+          type: number
+        afterAvgScore:
+          type: number
+        accuracyDelta:
+          type: number
+        scoreDelta:
+          type: number
+        improvedCount:
+          type: integer
+        unchangedCount:
+          type: integer
+        regressedCount:
+          type: integer
+        judgeMode:
+          $ref: "#/components/schemas/JudgeMode"
+        fallbackCount:
+          type: integer
+        humanReviewedCount:
+          type: integer
+        categoryBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportDimensionMetric"
+        difficultyBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportDimensionMetric"
+        avgBeforeLatencyMs:
+          type: number
+          nullable: true
+        avgAfterLatencyMs:
+          type: number
+          nullable: true
+        p95AfterLatencyMs:
+          type: number
+          nullable: true
+        beforeCiLow:
+          type: number
+        beforeCiHigh:
+          type: number
+        afterCiLow:
+          type: number
+        afterCiHigh:
+          type: number
+        mcnemarPValue:
+          type: number
+          nullable: true
+        isStatisticallySignificant:
+          type: boolean
+
+    ReportItemComparison:
+      type: object
+      properties:
+        index:
+          type: integer
+        qaPairId:
+          type: string
+        question:
+          type: string
+        answer:
+          type: string
+        category:
+          type: string
+        difficulty:
+          $ref: "#/components/schemas/QaPairDifficulty"
+        tags:
+          type: array
+          items:
+            type: string
+        beforeAnswer:
+          type: string
+        beforeStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        beforeScore:
+          type: number
+        beforeReason:
+          type: string
+        afterAnswer:
+          type: string
+        afterStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        afterScore:
+          type: number
+        afterReason:
+          type: string
+        change:
+          $ref: "#/components/schemas/AnswerChangeKind"
+        judgeModel:
+          type: string
+        judgeFallback:
+          type: boolean
+        judgeError:
+          type: string
+        judgeLatencyMs:
+          type: integer
+        beforeLatencyMs:
+          type: integer
+        afterLatencyMs:
+          type: integer
+        humanReviewed:
+          type: boolean
+        reviewNote:
+          type: string
+        reviewedAt:
+          type: string
+
+    Report:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        evaluationName:
+          type: string
+        sourceType:
+          $ref: "#/components/schemas/ReportSourceType"
+        datasetId:
+          type: string
+        datasetName:
+          type: string
+        platformId:
+          type: string
+        platformName:
+          type: string
+        connectorId:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ConnectorId"
+        modelingSummary:
+          type: string
+        hasOntologyArtifact:
+          type: boolean
+        ontologyFileName:
+          type: string
+        ontologyText:
+          type: string
+        ontologyQuality:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/OntologyAnalysisSummary"
+        tags:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+        sourceDocuments:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetDocument"
+        summary:
+          $ref: "#/components/schemas/ReportSummary"
+        qualityGate:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/QualityGateConfig"
+        gateResult:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/QualityGateResult"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportItemComparison"
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    ReportPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Report"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    SubmittedQaAnswerReq:
+      type: object
+      properties:
+        qaPairId:
+          type: string
+          maxLength: 32
+        question:
+          type: string
+          maxLength: 4096
+        answer:
+          type: string
+          maxLength: 8192
+        beforeAnswer:
+          type: string
+          maxLength: 16384
+        afterAnswer:
+          type: string
+          maxLength: 16384
+        beforeStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        beforeScore:
+          type: number
+          minimum: 0
+          maximum: 1
+        afterStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        afterScore:
+          type: number
+          minimum: 0
+          maximum: 1
+        beforeLatencyMs:
+          type: integer
+          minimum: 0
+        afterLatencyMs:
+          type: integer
+          minimum: 0
+
+    CreateReportReq:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        evaluationName:
+          type: string
+          maxLength: 128
+        datasetId:
+          type: string
+          maxLength: 32
+        datasetName:
+          type: string
+          maxLength: 64
+        platformId:
+          type: string
+          maxLength: 32
+        platformName:
+          type: string
+          maxLength: 64
+        connectorId:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ConnectorId"
+        modelingSummary:
+          type: string
+          maxLength: 4000
+        ontologyFileName:
+          type: string
+          maxLength: 128
+        ontologyText:
+          type: string
+          maxLength: 524288
+        sourceDocumentNames:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 255
+        qualityGate:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/QualityGateConfigInput"
+        items:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/SubmittedQaAnswerReq"
+
+    UpdateReportReq:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        notes:
+          type: string
+          maxLength: 4000
+        tags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 32
+
+    UpdateReportItemReviewReq:
+      type: object
+      properties:
+        beforeStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        beforeScore:
+          type: number
+          minimum: 0
+          maximum: 1
+        afterStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        afterScore:
+          type: number
+          minimum: 0
+          maximum: 1
+        reviewNote:
+          type: string
+          maxLength: 2000
+        humanReviewed:
+          type: boolean
+
+    RegradeReportReq:
+      type: object
+      properties:
+        onlyFallback:
+          type: boolean
+        preserveHumanReviewed:
+          type: boolean
+
+    BatchDeleteReportsReq:
+      type: object
+      required:
+        - reportIds
+      properties:
+        reportIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: string
+            minLength: 1
+            maxLength: 32
+
+    BatchDeleteReportsResp:
+      type: object
+      properties:
+        deletedCount:
+          type: integer
+
+    CompareReportsReq:
+      type: object
+      required:
+        - reportIds
+      properties:
+        reportIds:
+          type: array
+          minItems: 2
+          maxItems: 6
+          items:
+            type: string
+            minLength: 1
+            maxLength: 32
+
+    ComparisonVerdict:
+      type: string
+      enum:
+        - baseline
+        - better
+        - same
+        - worse
+        - missing
+
+    ComparedReportColumn:
+      type: object
+      properties:
+        reportId:
+          type: string
+        name:
+          type: string
+        platformName:
+          type: string
+        datasetId:
+          type: string
+        datasetName:
+          type: string
+        sourceType:
+          $ref: "#/components/schemas/ReportSourceType"
+        connectorId:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ConnectorId"
+        isBaseline:
+          type: boolean
+        isBestAfterAccuracy:
+          type: boolean
+        summary:
+          $ref: "#/components/schemas/ReportSummary"
+        afterAccuracyVsBaseline:
+          type: number
+        upliftVsBaseline:
+          type: number
+        afterScoreVsBaseline:
+          type: number
+        betterThanBaselineCount:
+          type: integer
+        sameAsBaselineCount:
+          type: integer
+        worseThanBaselineCount:
+          type: integer
+        mcnemarPValueVsBaseline:
+          type: number
+          nullable: true
+        isSignificantVsBaseline:
+          type: boolean
+        ontologyQualityScore:
+          type: integer
+          nullable: true
+        ontologyClassCount:
+          type: integer
+          nullable: true
+        ontologyRelationCount:
+          type: integer
+          nullable: true
+        updatedAt:
+          type: string
+
+    ReportComparisonCell:
+      type: object
+      properties:
+        reportId:
+          type: string
+        present:
+          type: boolean
+        beforeAnswer:
+          type: string
+        beforeStatus:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AnswerMatchStatus"
+        beforeScore:
+          type: number
+          nullable: true
+        afterAnswer:
+          type: string
+        afterStatus:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AnswerMatchStatus"
+        afterScore:
+          type: number
+          nullable: true
+        afterReason:
+          type: string
+          nullable: true
+        change:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AnswerChangeKind"
+        vsBaseline:
+          $ref: "#/components/schemas/ComparisonVerdict"
+
+    ReportComparisonRow:
+      type: object
+      properties:
+        index:
+          type: integer
+        questionKey:
+          type: string
+        question:
+          type: string
+        answer:
+          type: string
+        hasDifference:
+          type: boolean
+        allWrong:
+          type: boolean
+        cells:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportComparisonCell"
+
+    ReportComparison:
+      type: object
+      properties:
+        baselineReportId:
+          type: string
+        totalAlignedQuestions:
+          type: integer
+        diffQuestionCount:
+          type: integer
+        allWrongQuestionCount:
+          type: integer
+        sameDataset:
+          type: boolean
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/ComparedReportColumn"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportComparisonRow"
+
+    ExportReportBundleReq:
+      type: object
+      required:
+        - reportIds
+      properties:
+        reportIds:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 32
+
+    ReportBundle:
+      type: object
+      properties:
+        format:
+          type: string
+        exportedAt:
+          type: string
+        reportCount:
+          type: integer
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/Report"
+
+    ReportImportResult:
+      type: object
+      properties:
+        importedCount:
+          type: integer
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/Report"
+
+    FailureDatasetMode:
+      type: string
+      enum:
+        - failed_after
+        - regressed
+        - all_non_correct
+
+    CreateFailureDatasetReq:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+        mode:
+          $ref: "#/components/schemas/FailureDatasetMode"
+        includeSourceDocuments:
+          type: boolean
+        qaPairIds:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            maxLength: 32
+
+    AnalyticsTotals:
+      type: object
+      properties:
+        datasets:
+          type: integer
+        platforms:
+          type: integer
+        evaluations:
+          type: integer
+        reports:
+          type: integer
+        totalGradedCases:
+          type: integer
+        avgBeforeAccuracy:
+          type: number
+        avgAfterAccuracy:
+          type: number
+        avgAccuracyDelta:
+          type: number
+
+    AnalyticsTrendPoint:
+      type: object
+      properties:
+        reportId:
+          type: string
+        name:
+          type: string
+        platformName:
+          type: string
+        datasetName:
+          type: string
+        createdAt:
+          type: string
+        beforeAccuracy:
+          type: number
+        afterAccuracy:
+          type: number
+        accuracyDelta:
+          type: number
+
+    AnalyticsPlatformStat:
+      type: object
+      properties:
+        platformName:
+          type: string
+        reportCount:
+          type: integer
+        avgBeforeAccuracy:
+          type: number
+        avgAfterAccuracy:
+          type: number
+        avgDelta:
+          type: number
+        bestAfterAccuracy:
+          type: number
+        avgAfterLatencyMs:
+          type: number
+          nullable: true
+        avgOntologyQualityScore:
+          type: integer
+          nullable: true
+
+    AnalyticsHardQuestion:
+      type: object
+      properties:
+        question:
+          type: string
+        datasetName:
+          type: string
+        category:
+          type: string
+        difficulty:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/QaPairDifficulty"
+        attempts:
+          type: integer
+        afterPassCount:
+          type: integer
+        afterFailCount:
+          type: integer
+        passRate:
+          type: number
+        lastReportId:
+          type: string
+
+    AnalyticsOverview:
+      type: object
+      properties:
+        totals:
+          $ref: "#/components/schemas/AnalyticsTotals"
+        trend:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalyticsTrendPoint"
+        platformMatrix:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalyticsPlatformStat"
+        categoryBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportDimensionMetric"
+        difficultyBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportDimensionMetric"
+        hardestQuestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalyticsHardQuestion"

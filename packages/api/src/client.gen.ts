@@ -3,15 +3,19 @@
  * Do not make direct changes to the file.
  */
 import type {
+  AnalyticsOverview,
   AnalyzeOntologyReq,
   BatchDeleteDatasetQaPairsReq,
   BatchDeleteDatasetQaPairsResp,
+  BatchDeleteReportsReq,
+  BatchDeleteReportsResp,
   BatchUpdateDatasetQaPairsReq,
   BatchUpdateDatasetQaPairsResp,
   CalibrateJudgeReq,
   CalibrateJudgeResult,
   CloneDatasetReq,
   ClonePlatformReq,
+  CompareReportsReq,
   Connector,
   ConnectorPage,
   CreateDataSourceReq,
@@ -19,6 +23,7 @@ import type {
   CreateDatasetReq,
   CreateDatasetSnapshotReq,
   CreateDatasetTablesReq,
+  CreateFailureDatasetReq,
   CreatePlatformReq,
   CreateReportReq,
   CreateSampleDatasetReq,
@@ -39,10 +44,13 @@ import type {
   DatasetTableList,
   DatasetTablePage,
   DiffOntologiesReq,
+  ExportReportBundleReq,
+  ExportReportParams,
   GenerateDatasetQaPairsReq,
   GenerateDatasetQaPairsResp,
   ImportDatasetQaPairsBody,
   ImportDatasetQaPairsResp,
+  ImportReportsBody,
   JudgeSettings,
   JudgeTestResult,
   ListConnectorsParams,
@@ -64,8 +72,12 @@ import type {
   PlatformConnectionResult,
   PlatformPage,
   ProbePlatformConnectionReq,
+  RegradeReportReq,
   ReorderDatasetQaPairsReq,
   Report,
+  ReportBundle,
+  ReportComparison,
+  ReportImportResult,
   ReportPage,
   SynthesizeDatasetOntologyDraftReq,
   SynthesizeDatasetOntologyDraftResp,
@@ -81,6 +93,8 @@ import type {
   UpdateJudgeSettingsReq,
   UpdateLlmSettingsReq,
   UpdatePlatformReq,
+  UpdateReportItemReviewReq,
+  UpdateReportReq,
   UpdateTaskReq,
   UploadDatasetDocumentBody
 } from './schema.gen';
@@ -1454,111 +1468,6 @@ export const clonePlatform = async (platformId: string,
 
 
 
-export const getListReportsUrl = (params?: ListReportsParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/api/v1/reports?${stringifiedParams}` : `/api/v1/reports`
-}
-
-/**
- * Lists Reports with pagination.
- * @summary List Reports
- */
-export const listReports = async (params?: ListReportsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ReportPage> => {
-
-  return apiFetch<ReportPage>(getListReportsUrl(params),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-export const getCreateReportUrl = () => {
-
-
-
-
-  return `/api/v1/reports`
-}
-
-/**
- * Creates a Report.
- * @summary Create a Report
- */
-export const createReport = async (createReportReq: CreateReportReq, options?: Parameters<typeof apiFetch>[1]): Promise<Report> => {
-
-  return apiFetch<Report>(getCreateReportUrl(),
-  {
-    ...options,
-    ...jsonRequestOptions('POST', createReportReq, options?.headers)
-  }
-);}
-
-
-
-export const getGetReportUrl = (reportId: string,) => {
-
-
-
-
-  return `/api/v1/reports/${reportId}`
-}
-
-/**
- * Gets a Report.
- * @summary Get a Report
- */
-export const getReport = async (reportId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Report> => {
-
-  return apiFetch<Report>(getGetReportUrl(reportId),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-export const getDeleteReportUrl = (reportId: string,) => {
-
-
-
-
-  return `/api/v1/reports/${reportId}`
-}
-
-/**
- * Deletes a Report.
- * @summary Delete a Report
- */
-export const deleteReport = async (reportId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getDeleteReportUrl(reportId),
-  {
-    ...options,
-    method: 'DELETE'
-
-
-  }
-);}
-
-
-
 export const getListTasksUrl = (params?: ListTasksParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -1969,5 +1878,378 @@ export const synthesizeOntologyFromCsv = async (synthesizeOntologyFromCsvReq: Sy
   {
     ...options,
     ...jsonRequestOptions('POST', synthesizeOntologyFromCsvReq, options?.headers)
+  }
+);}
+
+
+
+export const getGetAnalyticsOverviewUrl = () => {
+
+
+
+
+  return `/api/v1/analytics/overview`
+}
+
+/**
+ * Aggregates accuracy trends, platform benchmark leaderboards, category/difficulty matrices, and recurring hard QA pairs across archived Reports.
+ * @summary Get Workspace Analytics Overview
+ */
+export const getAnalyticsOverview = async ( options?: Parameters<typeof apiFetch>[1]): Promise<AnalyticsOverview> => {
+
+  return apiFetch<AnalyticsOverview>(getGetAnalyticsOverviewUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getListReportsUrl = (params?: ListReportsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports?${stringifiedParams}` : `/api/v1/reports`
+}
+
+/**
+ * Lists Before-vs-After Evaluation Reports with pagination and optional search.
+ * @summary List Reports
+ */
+export const listReports = async (params?: ListReportsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ReportPage> => {
+
+  return apiFetch<ReportPage>(getListReportsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getCreateReportUrl = () => {
+
+
+
+
+  return `/api/v1/reports`
+}
+
+/**
+ * Directly creates and grades a Before-vs-After Evaluation Report (used by external scripts and MCP write_report).
+ * @summary Create a Direct Report
+ */
+export const createReport = async (createReportReq: CreateReportReq, options?: Parameters<typeof apiFetch>[1]): Promise<Report> => {
+
+  return apiFetch<Report>(getCreateReportUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createReportReq, options?.headers)
+  }
+);}
+
+
+
+export const getBatchDeleteReportsUrl = () => {
+
+
+
+
+  return `/api/v1/reports/batch-delete`
+}
+
+/**
+ * Deletes multiple Reports atomically.
+ * @summary Batch Delete Reports
+ */
+export const batchDeleteReports = async (batchDeleteReportsReq: BatchDeleteReportsReq, options?: Parameters<typeof apiFetch>[1]): Promise<BatchDeleteReportsResp> => {
+
+  return apiFetch<BatchDeleteReportsResp>(getBatchDeleteReportsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', batchDeleteReportsReq, options?.headers)
+  }
+);}
+
+
+
+export const getImportReportsUrl = () => {
+
+
+
+
+  return `/api/v1/reports/imports`
+}
+
+/**
+ * Imports one or more Reports from a JSON report, JSON bundle, standalone .oeval.html report, or CSV answer sheet.
+ * @summary Import Reports from File
+ */
+export const importReports = async (importReportsBody: ImportReportsBody, options?: Parameters<typeof apiFetch>[1]): Promise<ReportImportResult> => {
+    const formData = new FormData();
+formData.append(`file`, importReportsBody.file);
+if(importReportsBody.name !== undefined) {
+ formData.append(`name`, importReportsBody.name);
+ }
+if(importReportsBody.platformName !== undefined) {
+ formData.append(`platformName`, importReportsBody.platformName);
+ }
+if(importReportsBody.datasetId !== undefined) {
+ formData.append(`datasetId`, importReportsBody.datasetId);
+ }
+if(importReportsBody.datasetName !== undefined) {
+ formData.append(`datasetName`, importReportsBody.datasetName);
+ }
+if(importReportsBody.regrade !== undefined) {
+ formData.append(`regrade`, importReportsBody.regrade);
+ }
+
+  return apiFetch<ReportImportResult>(getImportReportsUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+export const getCompareReportsUrl = () => {
+
+
+
+
+  return `/api/v1/reports/comparisons`
+}
+
+/**
+ * Aligns 2 to 6 Reports by QA pair ID or normalized question text and computes pairwise McNemar significance against the baseline Report.
+ * @summary Compare Multiple Reports Side by Side
+ */
+export const compareReports = async (compareReportsReq: CompareReportsReq, options?: Parameters<typeof apiFetch>[1]): Promise<ReportComparison> => {
+
+  return apiFetch<ReportComparison>(getCompareReportsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', compareReportsReq, options?.headers)
+  }
+);}
+
+
+
+export const getExportReportBundleUrl = () => {
+
+
+
+
+  return `/api/v1/reports/bundle-exports`
+}
+
+/**
+ * Packages 1 to 50 Reports into a portable JSON bundle envelope.
+ * @summary Export Multi-Report Portable Bundle
+ */
+export const exportReportBundle = async (exportReportBundleReq: ExportReportBundleReq, options?: Parameters<typeof apiFetch>[1]): Promise<ReportBundle> => {
+
+  return apiFetch<ReportBundle>(getExportReportBundleUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', exportReportBundleReq, options?.headers)
+  }
+);}
+
+
+
+export const getGetReportUrl = (reportId: string,) => {
+
+
+
+
+  return `/api/v1/reports/${reportId}`
+}
+
+/**
+ * Gets a full Report including per-question comparisons and generated ontology text.
+ * @summary Get a Report
+ */
+export const getReport = async (reportId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Report> => {
+
+  return apiFetch<Report>(getGetReportUrl(reportId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getUpdateReportUrl = (reportId: string,) => {
+
+
+
+
+  return `/api/v1/reports/${reportId}`
+}
+
+/**
+ * Updates a Report's name, tags, or review notes.
+ * @summary Update Report Metadata
+ */
+export const updateReport = async (reportId: string,
+    updateReportReq: UpdateReportReq, options?: Parameters<typeof apiFetch>[1]): Promise<Report> => {
+
+  return apiFetch<Report>(getUpdateReportUrl(reportId),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateReportReq, options?.headers)
+  }
+);}
+
+
+
+export const getDeleteReportUrl = (reportId: string,) => {
+
+
+
+
+  return `/api/v1/reports/${reportId}`
+}
+
+/**
+ * Deletes a Report.
+ * @summary Delete a Report
+ */
+export const deleteReport = async (reportId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteReportUrl(reportId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getExportReportUrl = (reportId: string,
+    params?: ExportReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/${reportId}/exports?${stringifiedParams}` : `/api/v1/reports/${reportId}/exports`
+}
+
+/**
+ * Downloads a Report in json, markdown, csv, or standalone .oeval.html format.
+ * @summary Download Single Report File
+ */
+export const exportReport = async (reportId: string,
+    params?: ExportReportParams, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getExportReportUrl(reportId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getUpdateReportItemReviewUrl = (reportId: string,
+    qaPairId: string,) => {
+
+
+
+
+  return `/api/v1/reports/${reportId}/items/${qaPairId}`
+}
+
+/**
+ * Applies human reviewer overrides to a single QA comparison item and recomputes Report summary metrics.
+ * @summary Override Item Grade (Human-in-the-Loop Review)
+ */
+export const updateReportItemReview = async (reportId: string,
+    qaPairId: string,
+    updateReportItemReviewReq: UpdateReportItemReviewReq, options?: Parameters<typeof apiFetch>[1]): Promise<Report> => {
+
+  return apiFetch<Report>(getUpdateReportItemReviewUrl(reportId,qaPairId),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateReportItemReviewReq, options?.headers)
+  }
+);}
+
+
+
+export const getRegradeReportUrl = (reportId: string,) => {
+
+
+
+
+  return `/api/v1/reports/${reportId}/regrades`
+}
+
+/**
+ * Re-runs grading across a Report's stored answers using the active Judge settings while optionally preserving human-reviewed overrides.
+ * @summary Regrade Report with Active Judge
+ */
+export const regradeReport = async (reportId: string,
+    regradeReportReq?: RegradeReportReq, options?: Parameters<typeof apiFetch>[1]): Promise<Report> => {
+
+  return apiFetch<Report>(getRegradeReportUrl(reportId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', regradeReportReq, options?.headers)
+  }
+);}
+
+
+
+export const getCreateFailureDatasetFromReportUrl = (reportId: string,) => {
+
+
+
+
+  return `/api/v1/reports/${reportId}/failure-datasets`
+}
+
+/**
+ * Creates a new Dataset containing failing or regressed QA pairs (and optionally copies source Dataset Documents).
+ * @summary Extract Hard-Case Regression Dataset from Report
+ */
+export const createFailureDatasetFromReport = async (reportId: string,
+    createFailureDatasetReq?: CreateFailureDatasetReq, options?: Parameters<typeof apiFetch>[1]): Promise<Dataset> => {
+
+  return apiFetch<Dataset>(getCreateFailureDatasetFromReportUrl(reportId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createFailureDatasetReq, options?.headers)
   }
 );}

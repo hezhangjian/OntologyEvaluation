@@ -43,6 +43,10 @@ export function generateId(prefix: string): string {
   return `${prefix}_${randomBytes(6).toString('hex')}`;
 }
 
+export function nowIso(): string {
+  return new Date().toISOString();
+}
+
 let lastSortableTimestampMs = 0;
 let sortableSequence = 0;
 
