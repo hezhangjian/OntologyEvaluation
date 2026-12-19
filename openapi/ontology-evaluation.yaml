@@ -34,6 +34,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Search"
       responses:
         "200":
           description: Paginated Connectors.
@@ -215,6 +216,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Search"
       responses:
         "200":
           description: Paginated Datasets.
@@ -239,6 +241,52 @@ paths:
       responses:
         "201":
           description: Created Dataset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/datasets/samples:
+    post:
+      tags:
+        - Dataset
+      operationId: createSampleDataset
+      summary: Create a Sample Dataset
+      description: Creates a pre-populated built-in sample Dataset with reference documents and QA pairs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSampleDatasetReq"
+      responses:
+        "201":
+          description: Created sample Dataset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/datasets/imports:
+    post:
+      tags:
+        - Dataset
+      operationId: importDatasetBundle
+      summary: Import a Dataset Bundle
+      description: Creates a Dataset from a portable JSON bundle containing metadata, documents, and QA pairs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatasetBundle"
+      responses:
+        "201":
+          description: Imported Dataset.
           content:
             application/json:
               schema:
@@ -299,6 +347,52 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/datasets/{datasetId}/bundle:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      tags:
+        - Dataset
+      operationId: exportDatasetBundle
+      summary: Export a Dataset Bundle
+      description: Exports Dataset metadata, documents, and QA pairs as a portable JSON bundle.
+      responses:
+        "200":
+          description: Portable Dataset bundle.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetBundle"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/clones:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      tags:
+        - Dataset
+      operationId: cloneDataset
+      summary: Clone a Dataset
+      description: Creates a deep copy of a Dataset including all documents and QA pairs.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CloneDatasetReq"
+      responses:
+        "201":
+          description: Cloned Dataset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/datasets/{datasetId}/documents:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -311,6 +405,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Search"
       responses:
         "200":
           description: Paginated Dataset Documents.
@@ -520,6 +615,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Search"
       responses:
         "200":
           description: Paginated Dataset QA Pairs.
@@ -641,6 +737,220 @@ paths:
       responses:
         "204":
           description: Deleted Dataset QA Pair.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/qa-pairs/batch-delete:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      tags:
+        - Dataset
+      operationId: batchDeleteDatasetQaPairs
+      summary: Batch Delete Dataset QA Pairs
+      description: Deletes multiple QA Pairs from a Dataset in a single transaction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchDeleteDatasetQaPairsReq"
+      responses:
+        "200":
+          description: Batch delete result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDeleteDatasetQaPairsResp"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/qa-pairs/batch-update:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      tags:
+        - Dataset
+      operationId: batchUpdateDatasetQaPairs
+      summary: Batch Update Dataset QA Pairs
+      description: Updates metadata across multiple Dataset QA Pairs in a single transaction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchUpdateDatasetQaPairsReq"
+      responses:
+        "200":
+          description: Batch update result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchUpdateDatasetQaPairsResp"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/qa-pairs/order:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    put:
+      tags:
+        - Dataset
+      operationId: reorderDatasetQaPairs
+      summary: Reorder Dataset QA Pairs
+      description: Updates sort order for Dataset QA Pairs atomically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderDatasetQaPairsReq"
+      responses:
+        "204":
+          description: Reordered Dataset QA Pairs.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/generated-qa-pairs:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      tags:
+        - Dataset
+      operationId: generateDatasetQaPairs
+      summary: Generate Dataset QA Pairs
+      description: Synthesizes grounded competency QA Pairs from CSV tables and ontology documents in a Dataset.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateDatasetQaPairsReq"
+      responses:
+        "200":
+          description: Generated QA Pair candidates.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateDatasetQaPairsResp"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/ontology-drafts:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      tags:
+        - Dataset
+      operationId: synthesizeDatasetOntologyDraft
+      summary: Synthesize Dataset Ontology Draft
+      description: Synthesizes a W3C Turtle ontology draft from CSV documents in a Dataset and optionally saves it as a new Dataset Document.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SynthesizeDatasetOntologyDraftReq"
+      responses:
+        "200":
+          description: Synthesized Turtle ontology draft and structural analysis.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SynthesizeDatasetOntologyDraftResp"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/snapshots:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      tags:
+        - Dataset
+      operationId: listDatasetSnapshots
+      summary: List Dataset Snapshots
+      description: Lists immutable version snapshots for a Dataset with pagination.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated Dataset Snapshots.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetSnapshotPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags:
+        - Dataset
+      operationId: createDatasetSnapshot
+      summary: Create a Dataset Snapshot
+      description: Captures an immutable snapshot of Dataset QA Pairs and document manifest.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDatasetSnapshotReq"
+      responses:
+        "201":
+          description: Created Dataset Snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetSnapshot"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/snapshots/{snapshotId}:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/SnapshotId"
+    delete:
+      tags:
+        - Dataset
+      operationId: deleteDatasetSnapshot
+      summary: Delete a Dataset Snapshot
+      description: Deletes a Dataset Snapshot.
+      responses:
+        "204":
+          description: Deleted Dataset Snapshot.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/snapshots/{snapshotId}/restores:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/SnapshotId"
+    post:
+      tags:
+        - Dataset
+      operationId: restoreDatasetSnapshot
+      summary: Restore a Dataset Snapshot
+      description: Restores Dataset QA Pairs from a saved Dataset Snapshot.
+      responses:
+        "200":
+          description: Restored Dataset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -1291,6 +1601,13 @@ components:
       schema:
         type: string
         maxLength: 32
+    SnapshotId:
+      name: snapshotId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
     PlatformId:
       name: platformId
       in: path
@@ -1799,6 +2116,13 @@ components:
         - append
         - replace
 
+    QaPairDifficulty:
+      type: string
+      enum:
+        - easy
+        - medium
+        - hard
+
     CreateDatasetQaPairReq:
       type: object
       required:
@@ -1813,6 +2137,20 @@ components:
           type: string
           minLength: 1
           maxLength: 8192
+        category:
+          type: string
+          maxLength: 64
+        difficulty:
+          $ref: "#/components/schemas/QaPairDifficulty"
+        tags:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            maxLength: 32
+        gradingRubric:
+          type: string
+          maxLength: 2048
 
     UpdateDatasetQaPairReq:
       type: object
@@ -1825,6 +2163,22 @@ components:
           type: string
           minLength: 1
           maxLength: 8192
+        category:
+          type: string
+          maxLength: 64
+        difficulty:
+          $ref: "#/components/schemas/QaPairDifficulty"
+        clearDifficulty:
+          type: boolean
+        tags:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            maxLength: 32
+        gradingRubric:
+          type: string
+          maxLength: 2048
 
     DatasetQaPair:
       type: object
@@ -1833,9 +2187,21 @@ components:
           type: string
         datasetId:
           type: string
+        sortOrder:
+          type: integer
         question:
           type: string
         answer:
+          type: string
+        category:
+          type: string
+        difficulty:
+          $ref: "#/components/schemas/QaPairDifficulty"
+        tags:
+          type: array
+          items:
+            type: string
+        gradingRubric:
           type: string
         createdAt:
           type: string
@@ -1860,6 +2226,302 @@ components:
       type: object
       properties:
         importedCount:
+          type: integer
+
+    SampleDatasetTemplate:
+      type: string
+      enum:
+        - sales_orders
+        - x200_weld
+        - supply_chain
+        - healthcare_clinical
+        - financial_risk
+        - data_governance
+
+    CreateSampleDatasetReq:
+      type: object
+      required:
+        - template
+      properties:
+        template:
+          $ref: "#/components/schemas/SampleDatasetTemplate"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+
+    CloneDatasetReq:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+
+    DatasetBundleEncoding:
+      type: string
+      enum:
+        - utf8
+        - base64
+
+    DatasetBundleDocument:
+      type: object
+      required:
+        - fileName
+        - content
+      properties:
+        fileName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        mimeType:
+          type: string
+          maxLength: 128
+        encoding:
+          $ref: "#/components/schemas/DatasetBundleEncoding"
+        content:
+          type: string
+
+    DatasetBundleQaPair:
+      type: object
+      required:
+        - question
+        - answer
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 8192
+        category:
+          type: string
+          maxLength: 64
+        difficulty:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/QaPairDifficulty"
+        tags:
+          type: array
+          items:
+            type: string
+        gradingRubric:
+          type: string
+          maxLength: 2048
+
+    DatasetBundle:
+      type: object
+      properties:
+        schemaVersion:
+          type: string
+        exportedAt:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetBundleDocument"
+        qaPairs:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetBundleQaPair"
+
+    BatchDeleteDatasetQaPairsReq:
+      type: object
+      required:
+        - qaPairIds
+      properties:
+        qaPairIds:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            maxLength: 32
+
+    BatchDeleteDatasetQaPairsResp:
+      type: object
+      properties:
+        deletedCount:
+          type: integer
+
+    BatchUpdateDatasetQaPairsReq:
+      type: object
+      required:
+        - qaPairIds
+      properties:
+        qaPairIds:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            maxLength: 32
+        category:
+          type: string
+          maxLength: 64
+        difficulty:
+          $ref: "#/components/schemas/QaPairDifficulty"
+        clearDifficulty:
+          type: boolean
+        tags:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            maxLength: 32
+        gradingRubric:
+          type: string
+          maxLength: 2048
+
+    BatchUpdateDatasetQaPairsResp:
+      type: object
+      properties:
+        updatedCount:
+          type: integer
+
+    ReorderDatasetQaPairsReq:
+      type: object
+      required:
+        - qaPairIds
+      properties:
+        qaPairIds:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            maxLength: 32
+
+    GenerateDatasetQaPairsReq:
+      type: object
+      properties:
+        maxCount:
+          type: integer
+          minimum: 1
+          maximum: 30
+        dryRun:
+          type: boolean
+
+    GeneratedQaPairCandidate:
+      type: object
+      properties:
+        question:
+          type: string
+        answer:
+          type: string
+        category:
+          type: string
+        difficulty:
+          $ref: "#/components/schemas/QaPairDifficulty"
+        tags:
+          type: array
+          items:
+            type: string
+        gradingRubric:
+          type: string
+        sourceDocument:
+          type: string
+
+    GenerateDatasetQaPairsResp:
+      type: object
+      properties:
+        datasetId:
+          type: string
+        saved:
+          type: boolean
+        savedCount:
+          type: integer
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/GeneratedQaPairCandidate"
+
+    SynthesizeDatasetOntologyDraftReq:
+      type: object
+      properties:
+        fileName:
+          type: string
+          maxLength: 128
+        saveToDataset:
+          type: boolean
+
+    SynthesizeDatasetOntologyDraftResp:
+      type: object
+      properties:
+        fileName:
+          type: string
+        turtle:
+          type: string
+        sourceCsvDocuments:
+          type: array
+          items:
+            type: string
+        classCount:
+          type: integer
+        objectPropertyCount:
+          type: integer
+        datatypePropertyCount:
+          type: integer
+        savedDocument:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/DatasetDocument"
+        analysis:
+          $ref: "#/components/schemas/OntologyAnalysis"
+
+    CreateDatasetSnapshotReq:
+      type: object
+      required:
+        - label
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 48
+        notes:
+          type: string
+          maxLength: 512
+
+    DatasetSnapshot:
+      type: object
+      properties:
+        id:
+          type: string
+        datasetId:
+          type: string
+        label:
+          type: string
+        notes:
+          type: string
+        documentCount:
+          type: integer
+        qaPairCount:
+          type: integer
+        documentManifest:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+
+    DatasetSnapshotPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetSnapshot"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
           type: integer
 
     AutoOntologyConfig:

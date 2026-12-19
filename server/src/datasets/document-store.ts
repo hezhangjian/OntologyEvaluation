@@ -14,10 +14,18 @@ import {
 import { dataset, datasetDocument } from './schema.js';
 import {
   inferDocumentMimeType,
+  isTextDocumentBuffer,
   normalizeDocumentFileName,
+  readDocumentBuffer,
   removeDocumentFile,
   writeDocumentStreamToDisk,
 } from './storage.js';
+
+export interface LoadedDatasetDocument {
+  document: DatasetDocument;
+  buffer: Buffer;
+  contentText?: string;
+}
 
 type DatasetDocumentRow = typeof datasetDocument.$inferSelect;
 
@@ -64,6 +72,47 @@ export function listDatasetDocuments(
     limit,
     offset,
   };
+}
+
+export function listAllDatasetDocuments(
+  db: AppDatabase,
+  datasetId: string,
+): DatasetDocument[] {
+  const rows = db
+    .select()
+    .from(datasetDocument)
+    .where(eq(datasetDocument.datasetId, datasetId))
+    .orderBy(asc(datasetDocument.createdAt), asc(datasetDocument.id))
+    .all();
+  return rows.map(toPublicDatasetDocument);
+}
+
+export function loadDatasetDocumentsWithContent(
+  db: AppDatabase,
+  storageDir: string,
+  datasetId: string,
+  maxTextBytes = 2 * 1024 * 1024,
+): LoadedDatasetDocument[] {
+  const docs = listAllDatasetDocuments(db, datasetId);
+  const out: LoadedDatasetDocument[] = [];
+  for (const doc of docs) {
+    if (!doc.id) {
+      continue;
+    }
+    const buffer = readDocumentBuffer(storageDir, datasetId, doc.id);
+    if (!buffer) {
+      continue;
+    }
+    const canDecodeText =
+      buffer.byteLength <= maxTextBytes &&
+      isTextDocumentBuffer(doc.fileName ?? '', doc.mimeType ?? '', buffer);
+    out.push({
+      document: doc,
+      buffer,
+      ...(canDecodeText ? { contentText: buffer.toString('utf8') } : {}),
+    });
+  }
+  return out;
 }
 
 export function getDatasetDocument(

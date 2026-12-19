@@ -120,7 +120,38 @@ export function listDatasets(
   db: AppDatabase,
   limit: number,
   offset: number,
+  q?: string,
 ): DatasetPage {
+  const needle = q?.trim().toLowerCase() ?? '';
+  if (needle) {
+    const matched = db
+      .select()
+      .from(dataset)
+      .orderBy(desc(dataset.updatedAt), desc(dataset.id))
+      .all()
+      .filter(
+        (row) =>
+          row.name.toLowerCase().includes(needle) ||
+          row.description.toLowerCase().includes(needle),
+      );
+    const slice = matched.slice(offset, offset + limit);
+    const countsMap = loadDatasetCountsMap(
+      db,
+      slice.map((row) => row.id),
+    );
+    return {
+      items: slice.map((row) =>
+        toPublicDataset(
+          row,
+          countsMap.get(row.id) ?? EMPTY_COUNTS,
+        ),
+      ),
+      total: matched.length,
+      limit,
+      offset,
+    };
+  }
+
   const totalRow = db.select({ total: count() }).from(dataset).get();
   const rows = db
     .select()

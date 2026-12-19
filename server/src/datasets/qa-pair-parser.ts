@@ -1,16 +1,93 @@
 import path from 'node:path';
-import type { CreateDatasetQaPairReq } from '@ontology-evaluation/api/types';
+import {
+  QaPairDifficulty,
+  type CreateDatasetQaPairReq,
+} from '@ontology-evaluation/api/types';
 import { DatasetValidationError } from './errors.js';
 
 export const MAX_QA_QUESTION_LENGTH = 4096;
 export const MAX_QA_ANSWER_LENGTH = 8192;
+export const MAX_QA_CATEGORY_LENGTH = 64;
+export const MAX_QA_RUBRIC_LENGTH = 2048;
 export const MAX_QA_IMPORT_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_QA_IMPORT_ITEMS = 10_000;
+
+const VALID_DIFFICULTIES = new Set<string>(Object.values(QaPairDifficulty));
+const OPTIONAL_CSV_COLUMNS = new Set([
+  'category',
+  'difficulty',
+  'tags',
+  'grading_rubric',
+  'gradingRubric',
+]);
+
+function normalizeOptionalMetadata(
+  raw: {
+    category?: unknown;
+    difficulty?: unknown;
+    tags?: unknown;
+    gradingRubric?: unknown;
+  },
+  location: string,
+): Pick<
+  CreateDatasetQaPairReq,
+  'category' | 'difficulty' | 'tags' | 'gradingRubric'
+> {
+  const category =
+    typeof raw.category === 'string'
+      ? raw.category.trim().slice(0, MAX_QA_CATEGORY_LENGTH)
+      : undefined;
+
+  let difficulty: QaPairDifficulty | undefined;
+  if (raw.difficulty !== undefined && raw.difficulty !== null && raw.difficulty !== '') {
+    if (
+      typeof raw.difficulty !== 'string' ||
+      !VALID_DIFFICULTIES.has(raw.difficulty.trim().toLowerCase())
+    ) {
+      throw new DatasetValidationError(
+        `${location}: 'difficulty' must be one of easy, medium, hard.`,
+      );
+    }
+    difficulty = raw.difficulty.trim().toLowerCase() as QaPairDifficulty;
+  }
+
+  let tags: string[] | undefined;
+  if (Array.isArray(raw.tags)) {
+    tags = raw.tags
+      .map((t) => String(t ?? '').trim().slice(0, 32))
+      .filter(Boolean)
+      .slice(0, 16);
+  } else if (typeof raw.tags === 'string' && raw.tags.trim()) {
+    tags = raw.tags
+      .split(/[;|,]/)
+      .map((t) => t.trim().slice(0, 32))
+      .filter(Boolean)
+      .slice(0, 16);
+  }
+
+  const gradingRubric =
+    typeof raw.gradingRubric === 'string'
+      ? raw.gradingRubric.trim().slice(0, MAX_QA_RUBRIC_LENGTH)
+      : undefined;
+
+  return {
+    ...(category ? { category } : {}),
+    ...(difficulty ? { difficulty } : {}),
+    ...(tags && tags.length > 0 ? { tags } : {}),
+    ...(gradingRubric ? { gradingRubric } : {}),
+  };
+}
 
 function validateQaPairFields(
   rawQuestion: unknown,
   rawAnswer: unknown,
   location: string,
+  extra?: {
+    category?: unknown;
+    difficulty?: unknown;
+    tags?: unknown;
+    gradingRubric?: unknown;
+  },
 ): CreateDatasetQaPairReq {
   if (typeof rawQuestion !== 'string') {
     throw new DatasetValidationError(
@@ -45,7 +122,11 @@ function validateQaPairFields(
     );
   }
 
-  return { question, answer };
+  return {
+    question,
+    answer,
+    ...(extra ? normalizeOptionalMetadata(extra, location) : {}),
+  };
 }
 
 function parseCsvRows(text: string): string[][] {
@@ -130,22 +211,42 @@ function parseCsvQaPairs(text: string): CreateDatasetQaPairReq[] {
   }
 
   const header = rows[0]!.map((col) => col.trim());
-  if (header.length !== 2 || header[0] !== 'question' || header[1] !== 'answer') {
+  if (
+    header.length < 2 ||
+    header[0] !== 'question' ||
+    header[1] !== 'answer' ||
+    header.slice(2).some((col) => !OPTIONAL_CSV_COLUMNS.has(col))
+  ) {
     throw new DatasetValidationError(
-      "CSV header must be exactly 'question,answer'.",
+      "CSV header must start with 'question,answer' (with optional category,difficulty,tags,gradingRubric columns).",
     );
   }
+
+  const categoryIdx = header.indexOf('category');
+  const difficultyIdx = header.indexOf('difficulty');
+  const tagsIdx = header.indexOf('tags');
+  const rubricIdx =
+    header.indexOf('gradingRubric') >= 0
+      ? header.indexOf('gradingRubric')
+      : header.indexOf('grading_rubric');
 
   const items: CreateDatasetQaPairReq[] = [];
   for (let idx = 1; idx < rows.length; idx += 1) {
     const row = rows[idx]!;
     const rowNumber = idx + 1;
-    if (row.length !== 2) {
+    if (row.length !== header.length) {
       throw new DatasetValidationError(
-        `CSV row ${rowNumber}: expected 2 columns, got ${row.length}.`,
+        `CSV row ${rowNumber}: expected ${header.length} columns, got ${row.length}.`,
       );
     }
-    items.push(validateQaPairFields(row[0], row[1], `CSV row ${rowNumber}`));
+    items.push(
+      validateQaPairFields(row[0], row[1], `CSV row ${rowNumber}`, {
+        category: categoryIdx >= 0 ? row[categoryIdx] : undefined,
+        difficulty: difficultyIdx >= 0 ? row[difficultyIdx] : undefined,
+        tags: tagsIdx >= 0 ? row[tagsIdx] : undefined,
+        gradingRubric: rubricIdx >= 0 ? row[rubricIdx] : undefined,
+      }),
+    );
   }
 
   return items;
@@ -159,7 +260,12 @@ function parseJsonObjectQaPair(
     throw new DatasetValidationError(`${location}: expected a JSON object.`);
   }
   const record = raw as Record<string, unknown>;
-  return validateQaPairFields(record.question, record.answer, location);
+  return validateQaPairFields(record.question, record.answer, location, {
+    category: record.category,
+    difficulty: record.difficulty,
+    tags: record.tags,
+    gradingRubric: record.gradingRubric ?? record.grading_rubric,
+  });
 }
 
 function parseJsonQaPairs(text: string): CreateDatasetQaPairReq[] {

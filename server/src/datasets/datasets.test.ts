@@ -5,17 +5,24 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
   DataSourceType,
+  type BatchDeleteDatasetQaPairsResp,
+  type BatchUpdateDatasetQaPairsResp,
   type DataSource,
   type Dataset,
+  type DatasetBundle,
   type DatasetDocument,
   type DatasetDocumentPage,
   type DatasetPage,
   type DatasetQaPair,
   type DatasetQaPairPage,
+  type DatasetSnapshot,
+  type DatasetSnapshotPage,
   type DatasetTable,
   type DatasetTableList,
   type DatasetTablePage,
+  type GenerateDatasetQaPairsResp,
   type ImportDatasetQaPairsResp,
+  type SynthesizeDatasetOntologyDraftResp,
 } from '@ontology-evaluation/api/types';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../app.js';
@@ -597,5 +604,167 @@ describe('Dataset documents and QA pairs API', () => {
       const uploaded = uploadRes.json<DatasetDocument>();
       assert.equal(uploaded.mimeType, sample.expectedMime);
     }
+  });
+
+  it('seeds all 6 sample templates, exports/imports portable bundles, clones, and searches datasets', async () => {
+    for (const template of [
+      'sales_orders',
+      'x200_weld',
+      'supply_chain',
+      'healthcare_clinical',
+      'financial_risk',
+      'data_governance',
+    ] as const) {
+      const sampleRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/datasets/samples',
+        payload: { template },
+      });
+      assert.equal(sampleRes.statusCode, 201);
+      const seeded = sampleRes.json<Dataset>();
+      assert.ok((seeded.documentCount ?? 0) >= 2);
+      assert.ok((seeded.qaPairCount ?? 0) >= 5);
+    }
+
+    const searchRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/datasets?q=governance',
+    });
+    assert.equal(searchRes.statusCode, 200);
+    const searchPage = searchRes.json<DatasetPage>();
+    assert.equal(searchPage.total, 1);
+    const govId = searchPage.items?.[0]?.id!;
+
+    // Export bundle and re-import into a fresh dataset
+    const bundleRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/datasets/${govId}/bundle`,
+    });
+    assert.equal(bundleRes.statusCode, 200);
+    const bundle = bundleRes.json<DatasetBundle>();
+    assert.equal(bundle.documents?.length, 3);
+    assert.equal(bundle.qaPairs?.length, 6);
+
+    const importRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/datasets/imports',
+      payload: { ...bundle, name: 'Imported Governance' },
+    });
+    assert.equal(importRes.statusCode, 201);
+    const imported = importRes.json<Dataset>();
+    assert.equal(imported.documentCount, 3);
+    assert.equal(imported.qaPairCount, 6);
+
+    // Clone dataset including disk documents and QA pairs
+    const cloneRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${govId}/clones`,
+      payload: { name: 'Cloned Governance' },
+    });
+    assert.equal(cloneRes.statusCode, 201);
+    assert.equal(cloneRes.json<Dataset>().documentCount, 3);
+  });
+
+  it('supports QA pair metadata, batch update/delete, reorder, snapshots, generation, and CSV draft synthesis', async () => {
+    const sampleRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/datasets/samples',
+      payload: { template: 'sales_orders' },
+    });
+    const ds = sampleRes.json<Dataset>();
+    const dsId = ds.id!;
+
+    // Synthesize Turtle ontology draft from CSV documents and save to dataset
+    const draftRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${dsId}/ontology-drafts`,
+      payload: { fileName: 'sales-draft.ttl', saveToDataset: true },
+    });
+    assert.equal(draftRes.statusCode, 200);
+    const draft = draftRes.json<SynthesizeDatasetOntologyDraftResp>();
+    assert.equal(draft.classCount, 2);
+    assert.ok(draft.savedDocument?.id);
+
+    // Generate grounded competency QA pairs (dry-run then save)
+    const genRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${dsId}/generated-qa-pairs`,
+      payload: { maxCount: 3, dryRun: false },
+    });
+    assert.equal(genRes.statusCode, 200);
+    assert.ok((genRes.json<GenerateDatasetQaPairsResp>().savedCount ?? 0) >= 1);
+
+    // Create snapshot before destructive batch edits
+    const snapRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${dsId}/snapshots`,
+      payload: { label: 'v1-baseline', notes: 'Before batch operations' },
+    });
+    assert.equal(snapRes.statusCode, 201);
+    const snap = snapRes.json<DatasetSnapshot>();
+
+    const qaPageRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/datasets/${dsId}/qa-pairs`,
+    });
+    const qaItems = qaPageRes.json<DatasetQaPairPage>().items ?? [];
+    const firstId = qaItems[0]?.id!;
+    const secondId = qaItems[1]?.id!;
+
+    // Batch update metadata
+    const batchUpRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${dsId}/qa-pairs/batch-update`,
+      payload: {
+        qaPairIds: [firstId, secondId],
+        category: 'curated_join',
+        difficulty: 'hard',
+        tags: ['reviewed', 'v2'],
+      },
+    });
+    assert.equal(batchUpRes.statusCode, 200);
+    assert.equal(batchUpRes.json<BatchUpdateDatasetQaPairsResp>().updatedCount, 2);
+
+    // Atomic reorder (move secondId to front)
+    const reorderRes = await app.inject({
+      method: 'PUT',
+      url: `/api/v1/datasets/${dsId}/qa-pairs/order`,
+      payload: { qaPairIds: [secondId, firstId] },
+    });
+    assert.equal(reorderRes.statusCode, 204);
+
+    const reorderedPage = await app.inject({
+      method: 'GET',
+      url: `/api/v1/datasets/${dsId}/qa-pairs`,
+    });
+    assert.equal(reorderedPage.json<DatasetQaPairPage>().items?.[0]?.id, secondId);
+
+    // Batch delete then restore from snapshot
+    const batchDelRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${dsId}/qa-pairs/batch-delete`,
+      payload: { qaPairIds: [firstId, secondId] },
+    });
+    assert.equal(batchDelRes.statusCode, 200);
+    assert.equal(batchDelRes.json<BatchDeleteDatasetQaPairsResp>().deletedCount, 2);
+
+    const restoreRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/datasets/${dsId}/snapshots/${snap.id}/restores`,
+    });
+    assert.equal(restoreRes.statusCode, 200);
+    assert.equal(restoreRes.json<Dataset>().qaPairCount, qaItems.length);
+
+    const snapListRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/datasets/${dsId}/snapshots`,
+    });
+    assert.equal(snapListRes.json<DatasetSnapshotPage>().total, 1);
+
+    const delSnapRes = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/datasets/${dsId}/snapshots/${snap.id}`,
+    });
+    assert.equal(delSnapRes.statusCode, 204);
   });
 });

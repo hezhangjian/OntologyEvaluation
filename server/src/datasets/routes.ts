@@ -1,14 +1,30 @@
 import type { Readable } from 'node:stream';
 import {
   DatasetQaPairImportMode,
+  QaPairDifficulty,
+  SampleDatasetTemplate,
+  type BatchDeleteDatasetQaPairsReq,
+  type BatchUpdateDatasetQaPairsReq,
+  type CloneDatasetReq,
   type CreateDatasetQaPairReq,
   type CreateDatasetReq,
+  type CreateDatasetSnapshotReq,
   type CreateDatasetTablesReq,
+  type CreateSampleDatasetReq,
+  type DatasetBundle,
   type DatasetDocument,
+  type GenerateDatasetQaPairsReq,
+  type ReorderDatasetQaPairsReq,
+  type SynthesizeDatasetOntologyDraftReq,
   type UpdateDatasetQaPairReq,
   type UpdateDatasetReq,
 } from '@ontology-evaluation/api/types';
 import type { FastifyInstance, FastifyReply } from 'fastify';
+import {
+  cloneDataset,
+  exportDatasetBundle,
+  importDatasetBundle,
+} from './bundle.js';
 import {
   createDataset,
   deleteDataset,
@@ -27,21 +43,35 @@ import {
   DatasetNotFoundError,
   DatasetValidationError,
 } from './errors.js';
+import { synthesizeDatasetOntologyDraft } from './ontology-draft.js';
 import {
   MAX_QA_ANSWER_LENGTH,
+  MAX_QA_CATEGORY_LENGTH,
   MAX_QA_IMPORT_FILE_BYTES,
   MAX_QA_QUESTION_LENGTH,
+  MAX_QA_RUBRIC_LENGTH,
   parseQaPairsImportFile,
 } from './qa-pair-parser.js';
 import {
+  batchDeleteDatasetQaPairs,
+  batchUpdateDatasetQaPairs,
   createDatasetQaPair,
   deleteDatasetQaPair,
   getDatasetQaPair,
   importDatasetQaPairsBatch,
   listDatasetQaPairs,
+  reorderDatasetQaPairs,
   updateDatasetQaPair,
 } from './qa-pair-store.js';
+import { generateDatasetQaPairs } from './question-generator.js';
+import { createSampleDataset } from './samples.js';
 import { ensureDatasetTables } from './schema.js';
+import {
+  createDatasetSnapshot,
+  deleteDatasetSnapshot,
+  listDatasetSnapshots,
+  restoreDatasetSnapshot,
+} from './snapshots.js';
 import { openDocumentReadStream } from './storage.js';
 import {
   createDatasetTables,
@@ -55,6 +85,15 @@ const paginationQuerystringSchema = {
   properties: {
     limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 },
     offset: { type: 'integer', minimum: 0, default: 0 },
+  },
+} as const;
+
+const datasetListQuerystringSchema = {
+  type: 'object',
+  properties: {
+    limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 },
+    offset: { type: 'integer', minimum: 0, default: 0 },
+    q: { type: 'string', maxLength: 128 },
   },
 } as const;
 
@@ -131,9 +170,29 @@ const datasetQaPairParamsSchema = {
   },
 } as const;
 
+const datasetSnapshotParamsSchema = {
+  type: 'object',
+  required: ['datasetId', 'snapshotId'],
+  properties: {
+    datasetId: { type: 'string', minLength: 1, maxLength: 32 },
+    snapshotId: { type: 'string', minLength: 1, maxLength: 32 },
+  },
+} as const;
+
 const datasetFields = {
   name: { type: 'string', minLength: 1, maxLength: 32, pattern: '\\S' },
   description: { type: 'string', maxLength: 1024 },
+} as const;
+
+const qaPairMetadataFields = {
+  category: { type: 'string', maxLength: MAX_QA_CATEGORY_LENGTH },
+  difficulty: { type: 'string', enum: Object.values(QaPairDifficulty) },
+  tags: {
+    type: 'array',
+    maxItems: 16,
+    items: { type: 'string', maxLength: 32 },
+  },
+  gradingRubric: { type: 'string', maxLength: MAX_QA_RUBRIC_LENGTH },
 } as const;
 
 const qaPairFields = {
@@ -149,13 +208,16 @@ const qaPairFields = {
     maxLength: MAX_QA_ANSWER_LENGTH,
     pattern: '\\S',
   },
+  ...qaPairMetadataFields,
 } as const;
 
 const VALID_IMPORT_MODES = new Set<string>(
   Object.values(DatasetQaPairImportMode),
 );
 
-function isMultipartLimitError(error: unknown): error is Error & { code: string } {
+function isMultipartLimitError(
+  error: unknown,
+): error is Error & { code: string } {
   return (
     error instanceof Error &&
     'code' in error &&
@@ -164,7 +226,9 @@ function isMultipartLimitError(error: unknown): error is Error & { code: string 
   );
 }
 
-function isMultipartProtocolError(error: unknown): error is Error & { code: string } {
+function isMultipartProtocolError(
+  error: unknown,
+): error is Error & { code: string } {
   return (
     error instanceof Error &&
     'code' in error &&
@@ -237,11 +301,16 @@ export async function registerDatasetRoutes(
 ): Promise<void> {
   ensureDatasetTables(app.db);
 
-  app.get<{ Querystring: { limit: number; offset: number } }>(
+  app.get<{ Querystring: { limit: number; offset: number; q?: string } }>(
     '/api/v1/datasets',
-    { schema: { querystring: paginationQuerystringSchema } },
+    { schema: { querystring: datasetListQuerystringSchema } },
     async (request) =>
-      listDatasets(app.db, request.query.limit, request.query.offset),
+      listDatasets(
+        app.db,
+        request.query.limit,
+        request.query.offset,
+        request.query.q,
+      ),
   );
 
   app.post<{ Body: CreateDatasetReq }>(
@@ -258,6 +327,69 @@ export async function registerDatasetRoutes(
     },
     async (request, reply) =>
       reply.code(201).send(createDataset(app.db, request.body)),
+  );
+
+  app.post<{ Body: CreateSampleDatasetReq }>(
+    '/api/v1/datasets/samples',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['template'],
+          properties: {
+            template: {
+              type: 'string',
+              enum: Object.values(SampleDatasetTemplate),
+            },
+            name: { type: 'string', minLength: 1, maxLength: 32, pattern: '\\S' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const created = await createSampleDataset(
+          app.db,
+          app.storageDir,
+          request.body,
+        );
+        return reply.code(201).send(created);
+      } catch (error) {
+        return handleDatasetRouteError(error, reply);
+      }
+    },
+  );
+
+  app.post<{ Body: DatasetBundle }>(
+    '/api/v1/datasets/imports',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            schemaVersion: { type: 'string' },
+            exportedAt: { type: 'string' },
+            name: { type: 'string' },
+            description: { type: 'string' },
+            documents: { type: 'array' },
+            qaPairs: { type: 'array' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const imported = await importDatasetBundle(
+          app.db,
+          app.storageDir,
+          request.body,
+        );
+        return reply.code(201).send(imported);
+      } catch (error) {
+        return handleDatasetRouteError(error, reply);
+      }
+    },
   );
 
   app.get<{ Params: { datasetId: string } }>(
@@ -299,6 +431,51 @@ export async function registerDatasetRoutes(
         return reply.code(404).send({ message: 'Dataset not found.' });
       }
       return reply.code(204).send();
+    },
+  );
+
+  app.get<{ Params: { datasetId: string } }>(
+    '/api/v1/datasets/:datasetId/bundle',
+    { schema: { params: datasetIdParamsSchema } },
+    async (request, reply) => {
+      try {
+        return exportDatasetBundle(
+          app.db,
+          app.storageDir,
+          request.params.datasetId,
+        );
+      } catch (error) {
+        return handleDatasetRouteError(error, reply);
+      }
+    },
+  );
+
+  app.post<{ Params: { datasetId: string }; Body?: CloneDatasetReq }>(
+    '/api/v1/datasets/:datasetId/clones',
+    {
+      schema: {
+        params: datasetIdParamsSchema,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            name: { type: 'string', minLength: 1, maxLength: 32, pattern: '\\S' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const cloned = await cloneDataset(
+          app.db,
+          app.storageDir,
+          request.params.datasetId,
+          request.body,
+        );
+        return reply.code(201).send(cloned);
+      } catch (error) {
+        return handleDatasetRouteError(error, reply);
+      }
     },
   );
 
@@ -616,7 +793,11 @@ export async function registerDatasetRoutes(
             .send({ message: "Multipart field 'file' is required." });
         }
 
-        if (rawMode !== undefined && rawMode !== '' && !VALID_IMPORT_MODES.has(rawMode)) {
+        if (
+          rawMode !== undefined &&
+          rawMode !== '' &&
+          !VALID_IMPORT_MODES.has(rawMode)
+        ) {
           return reply.code(400).send({
             message: "Field 'mode' must be either 'append' or 'replace'.",
           });
@@ -635,6 +816,126 @@ export async function registerDatasetRoutes(
           mode,
         );
         return reply.code(200).send(imported);
+      } catch (error) {
+        return handleDatasetRouteError(error, reply);
+      }
+    },
+  );
+
+  app.post<{
+    Params: { datasetId: string };
+    Body: BatchDeleteDatasetQaPairsReq;
+  }>(
+    '/api/v1/datasets/:datasetId/qa-pairs/batch-delete',
+    {
+      schema: {
+        params: datasetIdParamsSchema,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['qaPairIds'],
+          properties: {
+            qaPairIds: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 500,
+              items: { type: 'string', minLength: 1, maxLength: 32 },
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const result = batchDeleteDatasetQaPairs(
+          app.db,
+          request.params.datasetId,
+          request.body,
+        );
+        return (
+          result ?? reply.code(404).send({ message: 'Dataset not found.' })
+        );
+      } catch (error) {
+        return handleDatasetRouteError(error, reply);
+      }
+    },
+  );
+
+  app.post<{
+    Params: { datasetId: string };
+    Body: BatchUpdateDatasetQaPairsReq;
+  }>(
+    '/api/v1/datasets/:datasetId/qa-pairs/batch-update',
+    {
+      schema: {
+        params: datasetIdParamsSchema,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['qaPairIds'],
+          properties: {
+            qaPairIds: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 500,
+              items: { type: 'string', minLength: 1, maxLength: 32 },
+            },
+            ...qaPairMetadataFields,
+            clearDifficulty: { type: 'boolean' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const result = batchUpdateDatasetQaPairs(
+          app.db,
+          request.params.datasetId,
+          request.body,
+        );
+        return (
+          result ?? reply.code(404).send({ message: 'Dataset not found.' })
+        );
+      } catch (error) {
+        return handleDatasetRouteError(error, reply);
+      }
+    },
+  );
+
+  app.put<{
+    Params: { datasetId: string };
+    Body: ReorderDatasetQaPairsReq;
+  }>(
+    '/api/v1/datasets/:datasetId/qa-pairs/order',
+    {
+      schema: {
+        params: datasetIdParamsSchema,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['qaPairIds'],
+          properties: {
+            qaPairIds: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 500,
+              items: { type: 'string', minLength: 1, maxLength: 32 },
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const ok = reorderDatasetQaPairs(
+          app.db,
+          request.params.datasetId,
+          request.body,
+        );
+        if (!ok) {
+          return reply.code(404).send({ message: 'Dataset not found.' });
+        }
+        return reply.code(204).send();
       } catch (error) {
         return handleDatasetRouteError(error, reply);
       }
@@ -667,7 +968,10 @@ export async function registerDatasetRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          properties: qaPairFields,
+          properties: {
+            ...qaPairFields,
+            clearDifficulty: { type: 'boolean' },
+          },
         },
       },
     },
@@ -705,6 +1009,166 @@ export async function registerDatasetRoutes(
           .send({ message: 'Dataset QA pair not found.' });
       }
       return reply.code(204).send();
+    },
+  );
+
+  app.post<{
+    Params: { datasetId: string };
+    Body?: GenerateDatasetQaPairsReq;
+  }>(
+    '/api/v1/datasets/:datasetId/generated-qa-pairs',
+    {
+      schema: {
+        params: datasetIdParamsSchema,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            maxCount: { type: 'integer', minimum: 1, maximum: 30 },
+            dryRun: { type: 'boolean' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        return generateDatasetQaPairs(
+          app.db,
+          app.storageDir,
+          request.params.datasetId,
+          request.body,
+        );
+      } catch (error) {
+        return handleDatasetRouteError(error, reply);
+      }
+    },
+  );
+
+  app.post<{
+    Params: { datasetId: string };
+    Body?: SynthesizeDatasetOntologyDraftReq;
+  }>(
+    '/api/v1/datasets/:datasetId/ontology-drafts',
+    {
+      schema: {
+        params: datasetIdParamsSchema,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            fileName: { type: 'string', maxLength: 128 },
+            saveToDataset: { type: 'boolean' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        return await synthesizeDatasetOntologyDraft(
+          app.db,
+          app.storageDir,
+          request.params.datasetId,
+          request.body,
+        );
+      } catch (error) {
+        return handleDatasetRouteError(error, reply);
+      }
+    },
+  );
+
+  app.get<{
+    Params: { datasetId: string };
+    Querystring: { limit: number; offset: number };
+  }>(
+    '/api/v1/datasets/:datasetId/snapshots',
+    {
+      schema: {
+        params: datasetIdParamsSchema,
+        querystring: paginationQuerystringSchema,
+      },
+    },
+    async (request, reply) => {
+      try {
+        return listDatasetSnapshots(
+          app.db,
+          request.params.datasetId,
+          request.query.limit,
+          request.query.offset,
+        );
+      } catch (error) {
+        return handleDatasetRouteError(error, reply);
+      }
+    },
+  );
+
+  app.post<{
+    Params: { datasetId: string };
+    Body: CreateDatasetSnapshotReq;
+  }>(
+    '/api/v1/datasets/:datasetId/snapshots',
+    {
+      schema: {
+        params: datasetIdParamsSchema,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['label'],
+          properties: {
+            label: { type: 'string', minLength: 1, maxLength: 48, pattern: '\\S' },
+            notes: { type: 'string', maxLength: 512 },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const snap = createDatasetSnapshot(
+          app.db,
+          request.params.datasetId,
+          request.body,
+        );
+        return reply.code(201).send(snap);
+      } catch (error) {
+        return handleDatasetRouteError(error, reply);
+      }
+    },
+  );
+
+  app.delete<{ Params: { datasetId: string; snapshotId: string } }>(
+    '/api/v1/datasets/:datasetId/snapshots/:snapshotId',
+    { schema: { params: datasetSnapshotParamsSchema } },
+    async (request, reply) => {
+      try {
+        const deleted = deleteDatasetSnapshot(
+          app.db,
+          request.params.datasetId,
+          request.params.snapshotId,
+        );
+        if (!deleted) {
+          return reply
+            .code(404)
+            .send({ message: 'Dataset snapshot not found.' });
+        }
+        return reply.code(204).send();
+      } catch (error) {
+        return handleDatasetRouteError(error, reply);
+      }
+    },
+  );
+
+  app.post<{ Params: { datasetId: string; snapshotId: string } }>(
+    '/api/v1/datasets/:datasetId/snapshots/:snapshotId/restores',
+    { schema: { params: datasetSnapshotParamsSchema } },
+    async (request, reply) => {
+      try {
+        return restoreDatasetSnapshot(
+          app.db,
+          request.params.datasetId,
+          request.params.snapshotId,
+        );
+      } catch (error) {
+        return handleDatasetRouteError(error, reply);
+      }
     },
   );
 }

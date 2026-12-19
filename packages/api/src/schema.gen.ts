@@ -348,6 +348,15 @@ export const DatasetQaPairImportMode = {
   replace: 'replace',
 } as const;
 
+export type QaPairDifficulty = typeof QaPairDifficulty[keyof typeof QaPairDifficulty];
+
+
+export const QaPairDifficulty = {
+  easy: 'easy',
+  medium: 'medium',
+  hard: 'hard',
+} as const;
+
 export interface CreateDatasetQaPairReq {
   /**
      * @minLength 1
@@ -359,6 +368,16 @@ export interface CreateDatasetQaPairReq {
      * @maxLength 8192
      */
   answer: string;
+  /** @maxLength 64 */
+  category?: string;
+  difficulty?: QaPairDifficulty;
+  /**
+     * @maxItems 16
+     * @items.maxLength 32
+     */
+  tags?: string[];
+  /** @maxLength 2048 */
+  gradingRubric?: string;
 }
 
 export interface UpdateDatasetQaPairReq {
@@ -372,13 +391,29 @@ export interface UpdateDatasetQaPairReq {
      * @maxLength 8192
      */
   answer?: string;
+  /** @maxLength 64 */
+  category?: string;
+  difficulty?: QaPairDifficulty;
+  clearDifficulty?: boolean;
+  /**
+     * @maxItems 16
+     * @items.maxLength 32
+     */
+  tags?: string[];
+  /** @maxLength 2048 */
+  gradingRubric?: string;
 }
 
 export interface DatasetQaPair {
   id?: string;
   datasetId?: string;
+  sortOrder?: number;
   question?: string;
   answer?: string;
+  category?: string;
+  difficulty?: QaPairDifficulty;
+  tags?: string[];
+  gradingRubric?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -392,6 +427,288 @@ export interface DatasetQaPairPage {
 
 export interface ImportDatasetQaPairsResp {
   importedCount?: number;
+}
+
+export type SampleDatasetTemplate = typeof SampleDatasetTemplate[keyof typeof SampleDatasetTemplate];
+
+
+export const SampleDatasetTemplate = {
+  sales_orders: 'sales_orders',
+  x200_weld: 'x200_weld',
+  supply_chain: 'supply_chain',
+  healthcare_clinical: 'healthcare_clinical',
+  financial_risk: 'financial_risk',
+  data_governance: 'data_governance',
+} as const;
+
+export interface CreateSampleDatasetReq {
+  template: SampleDatasetTemplate;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  name?: string;
+}
+
+export interface CloneDatasetReq {
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  name?: string;
+}
+
+export type DatasetBundleEncoding = typeof DatasetBundleEncoding[keyof typeof DatasetBundleEncoding];
+
+
+export const DatasetBundleEncoding = {
+  utf8: 'utf8',
+  base64: 'base64',
+} as const;
+
+export interface DatasetBundleDocument {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  fileName: string;
+  /** @maxLength 128 */
+  mimeType?: string;
+  encoding?: DatasetBundleEncoding;
+  content: string;
+}
+
+export interface DatasetBundleQaPair {
+  /**
+     * @minLength 1
+     * @maxLength 4096
+     */
+  question: string;
+  /**
+     * @minLength 1
+     * @maxLength 8192
+     */
+  answer: string;
+  /** @maxLength 64 */
+  category?: string;
+  difficulty?: QaPairDifficulty | null;
+  tags?: string[];
+  /** @maxLength 2048 */
+  gradingRubric?: string;
+}
+
+export interface DatasetBundle {
+  schemaVersion?: string;
+  exportedAt?: string;
+  name?: string;
+  description?: string;
+  documents?: DatasetBundleDocument[];
+  qaPairs?: DatasetBundleQaPair[];
+}
+
+export interface BatchDeleteDatasetQaPairsReq {
+  /**
+     * @minItems 1
+     * @maxItems 500
+     * @items.maxLength 32
+     */
+  qaPairIds: string[];
+}
+
+export interface BatchDeleteDatasetQaPairsResp {
+  deletedCount?: number;
+}
+
+export interface BatchUpdateDatasetQaPairsReq {
+  /**
+     * @minItems 1
+     * @maxItems 500
+     * @items.maxLength 32
+     */
+  qaPairIds: string[];
+  /** @maxLength 64 */
+  category?: string;
+  difficulty?: QaPairDifficulty;
+  clearDifficulty?: boolean;
+  /**
+     * @maxItems 16
+     * @items.maxLength 32
+     */
+  tags?: string[];
+  /** @maxLength 2048 */
+  gradingRubric?: string;
+}
+
+export interface BatchUpdateDatasetQaPairsResp {
+  updatedCount?: number;
+}
+
+export interface ReorderDatasetQaPairsReq {
+  /**
+     * @minItems 1
+     * @maxItems 500
+     * @items.maxLength 32
+     */
+  qaPairIds: string[];
+}
+
+export interface GenerateDatasetQaPairsReq {
+  /**
+     * @minimum 1
+     * @maximum 30
+     */
+  maxCount?: number;
+  dryRun?: boolean;
+}
+
+export interface GeneratedQaPairCandidate {
+  question?: string;
+  answer?: string;
+  category?: string;
+  difficulty?: QaPairDifficulty;
+  tags?: string[];
+  gradingRubric?: string;
+  sourceDocument?: string;
+}
+
+export interface GenerateDatasetQaPairsResp {
+  datasetId?: string;
+  saved?: boolean;
+  savedCount?: number;
+  candidates?: GeneratedQaPairCandidate[];
+}
+
+export interface SynthesizeDatasetOntologyDraftReq {
+  /** @maxLength 128 */
+  fileName?: string;
+  saveToDataset?: boolean;
+}
+
+export type OntologyFormat = typeof OntologyFormat[keyof typeof OntologyFormat];
+
+
+export const OntologyFormat = {
+  turtle: 'turtle',
+  rdf_xml: 'rdf_xml',
+  json_ld: 'json_ld',
+  sql_ddl: 'sql_ddl',
+  unknown: 'unknown',
+} as const;
+
+export interface OntologyAnalysisSummary {
+  classCount?: number;
+  relationCount?: number;
+  propertyCount?: number;
+  instanceCount?: number;
+  axiomCount?: number;
+  maxHierarchyDepth?: number;
+  orphanClassCount?: number;
+  documentationCoverage?: number;
+  connectedComponents?: number;
+  qualityScore?: number;
+}
+
+export type OntologyNodeKind = typeof OntologyNodeKind[keyof typeof OntologyNodeKind];
+
+
+export const OntologyNodeKind = {
+  class: 'class',
+  instance: 'instance',
+  table: 'table',
+} as const;
+
+export interface OntologyGraphNode {
+  id?: string;
+  label?: string;
+  kind?: OntologyNodeKind;
+  description?: string;
+  /** @nullable */
+  parentId?: string | null;
+  propertyCount?: number;
+  instanceCount?: number;
+}
+
+export type OntologyEdgeKind = typeof OntologyEdgeKind[keyof typeof OntologyEdgeKind];
+
+
+export const OntologyEdgeKind = {
+  subClassOf: 'subClassOf',
+  objectProperty: 'objectProperty',
+  foreignKey: 'foreignKey',
+  instanceOf: 'instanceOf',
+  relation: 'relation',
+} as const;
+
+export interface OntologyGraphEdge {
+  source?: string;
+  target?: string;
+  label?: string;
+  kind?: OntologyEdgeKind;
+}
+
+export type OntologyIssueSeverity = typeof OntologyIssueSeverity[keyof typeof OntologyIssueSeverity];
+
+
+export const OntologyIssueSeverity = {
+  info: 'info',
+  warning: 'warning',
+} as const;
+
+export interface OntologyAnalysisIssue {
+  severity?: OntologyIssueSeverity;
+  code?: string;
+  message?: string;
+  /** @nullable */
+  target?: string | null;
+}
+
+export interface OntologyAnalysis {
+  fileName?: string;
+  format?: OntologyFormat;
+  summary?: OntologyAnalysisSummary;
+  nodes?: OntologyGraphNode[];
+  edges?: OntologyGraphEdge[];
+  issues?: OntologyAnalysisIssue[];
+  truncated?: boolean;
+}
+
+export interface SynthesizeDatasetOntologyDraftResp {
+  fileName?: string;
+  turtle?: string;
+  sourceCsvDocuments?: string[];
+  classCount?: number;
+  objectPropertyCount?: number;
+  datatypePropertyCount?: number;
+  savedDocument?: DatasetDocument | null;
+  analysis?: OntologyAnalysis;
+}
+
+export interface CreateDatasetSnapshotReq {
+  /**
+     * @minLength 1
+     * @maxLength 48
+     */
+  label: string;
+  /** @maxLength 512 */
+  notes?: string;
+}
+
+export interface DatasetSnapshot {
+  id?: string;
+  datasetId?: string;
+  label?: string;
+  notes?: string;
+  documentCount?: number;
+  qaPairCount?: number;
+  documentManifest?: string[];
+  createdAt?: string;
+}
+
+export interface DatasetSnapshotPage {
+  items?: DatasetSnapshot[];
+  total?: number;
+  limit?: number;
+  offset?: number;
 }
 
 export interface AutoOntologyConfig {
@@ -936,45 +1253,6 @@ export interface CalibrateJudgeResult {
   latencyMs?: number;
 }
 
-export type OntologyFormat = typeof OntologyFormat[keyof typeof OntologyFormat];
-
-
-export const OntologyFormat = {
-  turtle: 'turtle',
-  rdf_xml: 'rdf_xml',
-  json_ld: 'json_ld',
-  sql_ddl: 'sql_ddl',
-  unknown: 'unknown',
-} as const;
-
-export type OntologyNodeKind = typeof OntologyNodeKind[keyof typeof OntologyNodeKind];
-
-
-export const OntologyNodeKind = {
-  class: 'class',
-  instance: 'instance',
-  table: 'table',
-} as const;
-
-export type OntologyEdgeKind = typeof OntologyEdgeKind[keyof typeof OntologyEdgeKind];
-
-
-export const OntologyEdgeKind = {
-  subClassOf: 'subClassOf',
-  objectProperty: 'objectProperty',
-  foreignKey: 'foreignKey',
-  instanceOf: 'instanceOf',
-  relation: 'relation',
-} as const;
-
-export type OntologyIssueSeverity = typeof OntologyIssueSeverity[keyof typeof OntologyIssueSeverity];
-
-
-export const OntologyIssueSeverity = {
-  info: 'info',
-  warning: 'warning',
-} as const;
-
 export interface AnalyzeOntologyReq {
   /**
      * @minLength 1
@@ -984,55 +1262,6 @@ export interface AnalyzeOntologyReq {
   /** @maxLength 255 */
   fileName?: string;
   format?: OntologyFormat;
-}
-
-export interface OntologyGraphNode {
-  id?: string;
-  label?: string;
-  kind?: OntologyNodeKind;
-  description?: string;
-  /** @nullable */
-  parentId?: string | null;
-  propertyCount?: number;
-  instanceCount?: number;
-}
-
-export interface OntologyGraphEdge {
-  source?: string;
-  target?: string;
-  label?: string;
-  kind?: OntologyEdgeKind;
-}
-
-export interface OntologyAnalysisIssue {
-  severity?: OntologyIssueSeverity;
-  code?: string;
-  message?: string;
-  /** @nullable */
-  target?: string | null;
-}
-
-export interface OntologyAnalysisSummary {
-  classCount?: number;
-  relationCount?: number;
-  propertyCount?: number;
-  instanceCount?: number;
-  axiomCount?: number;
-  maxHierarchyDepth?: number;
-  orphanClassCount?: number;
-  documentationCoverage?: number;
-  connectedComponents?: number;
-  qualityScore?: number;
-}
-
-export interface OntologyAnalysis {
-  fileName?: string;
-  format?: OntologyFormat;
-  summary?: OntologyAnalysisSummary;
-  nodes?: OntologyGraphNode[];
-  edges?: OntologyGraphEdge[];
-  issues?: OntologyAnalysisIssue[];
-  truncated?: boolean;
 }
 
 export interface DiffOntologiesReq {
@@ -1139,6 +1368,8 @@ export type ListConnectorsParams = {
   limit?: LimitParameter;
   /** @minimum 0 */
   offset?: OffsetParameter;
+  /** @maxLength 128 */
+  q?: SearchParameter;
 };
 
 export type ListDataSourcesParams = {
@@ -1159,6 +1390,8 @@ export type ListDatasetsParams = {
   limit?: LimitParameter;
   /** @minimum 0 */
   offset?: OffsetParameter;
+  /** @maxLength 128 */
+  q?: SearchParameter;
 };
 
 export type ListDatasetDocumentsParams = {
@@ -1169,6 +1402,8 @@ export type ListDatasetDocumentsParams = {
   limit?: LimitParameter;
   /** @minimum 0 */
   offset?: OffsetParameter;
+  /** @maxLength 128 */
+  q?: SearchParameter;
 };
 
 export type UploadDatasetDocumentBody = {
@@ -1193,11 +1428,23 @@ export type ListDatasetQaPairsParams = {
   limit?: LimitParameter;
   /** @minimum 0 */
   offset?: OffsetParameter;
+  /** @maxLength 128 */
+  q?: SearchParameter;
 };
 
 export type ImportDatasetQaPairsBody = {
   file: Blob | File;
   mode?: DatasetQaPairImportMode;
+};
+
+export type ListDatasetSnapshotsParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** @minimum 0 */
+  offset?: OffsetParameter;
 };
 
 export type ListPlatformsParams = {

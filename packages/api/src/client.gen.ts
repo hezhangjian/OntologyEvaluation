@@ -4,31 +4,43 @@
  */
 import type {
   AnalyzeOntologyReq,
+  BatchDeleteDatasetQaPairsReq,
+  BatchDeleteDatasetQaPairsResp,
+  BatchUpdateDatasetQaPairsReq,
+  BatchUpdateDatasetQaPairsResp,
   CalibrateJudgeReq,
   CalibrateJudgeResult,
+  CloneDatasetReq,
   ClonePlatformReq,
   Connector,
   ConnectorPage,
   CreateDataSourceReq,
   CreateDatasetQaPairReq,
   CreateDatasetReq,
+  CreateDatasetSnapshotReq,
   CreateDatasetTablesReq,
   CreatePlatformReq,
   CreateReportReq,
+  CreateSampleDatasetReq,
   CreateTaskReq,
   DataSource,
   DataSourcePage,
   DataSourceTableList,
   Dataset,
+  DatasetBundle,
   DatasetDocument,
   DatasetDocumentPage,
   DatasetPage,
   DatasetQaPair,
   DatasetQaPairPage,
+  DatasetSnapshot,
+  DatasetSnapshotPage,
   DatasetTable,
   DatasetTableList,
   DatasetTablePage,
   DiffOntologiesReq,
+  GenerateDatasetQaPairsReq,
+  GenerateDatasetQaPairsResp,
   ImportDatasetQaPairsBody,
   ImportDatasetQaPairsResp,
   JudgeSettings,
@@ -37,6 +49,7 @@ import type {
   ListDataSourcesParams,
   ListDatasetDocumentsParams,
   ListDatasetQaPairsParams,
+  ListDatasetSnapshotsParams,
   ListDatasetTablesParams,
   ListDatasetsParams,
   ListLlmModelsReq,
@@ -51,8 +64,11 @@ import type {
   PlatformConnectionResult,
   PlatformPage,
   ProbePlatformConnectionReq,
+  ReorderDatasetQaPairsReq,
   Report,
   ReportPage,
+  SynthesizeDatasetOntologyDraftReq,
+  SynthesizeDatasetOntologyDraftResp,
   SynthesizeOntologyFromCsvReq,
   SynthesizeOntologyFromCsvResp,
   Task,
@@ -385,6 +401,52 @@ export const createDataset = async (createDatasetReq: CreateDatasetReq, options?
 
 
 
+export const getCreateSampleDatasetUrl = () => {
+
+
+
+
+  return `/api/v1/datasets/samples`
+}
+
+/**
+ * Creates a pre-populated built-in sample Dataset with reference documents and QA pairs.
+ * @summary Create a Sample Dataset
+ */
+export const createSampleDataset = async (createSampleDatasetReq: CreateSampleDatasetReq, options?: Parameters<typeof apiFetch>[1]): Promise<Dataset> => {
+
+  return apiFetch<Dataset>(getCreateSampleDatasetUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createSampleDatasetReq, options?.headers)
+  }
+);}
+
+
+
+export const getImportDatasetBundleUrl = () => {
+
+
+
+
+  return `/api/v1/datasets/imports`
+}
+
+/**
+ * Creates a Dataset from a portable JSON bundle containing metadata, documents, and QA pairs.
+ * @summary Import a Dataset Bundle
+ */
+export const importDatasetBundle = async (datasetBundle: DatasetBundle, options?: Parameters<typeof apiFetch>[1]): Promise<Dataset> => {
+
+  return apiFetch<Dataset>(getImportDatasetBundleUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', datasetBundle, options?.headers)
+  }
+);}
+
+
+
 export const getGetDatasetUrl = (datasetId: string,) => {
 
 
@@ -454,6 +516,55 @@ export const deleteDataset = async (datasetId: string, options?: Parameters<type
     method: 'DELETE'
 
 
+  }
+);}
+
+
+
+export const getExportDatasetBundleUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/bundle`
+}
+
+/**
+ * Exports Dataset metadata, documents, and QA pairs as a portable JSON bundle.
+ * @summary Export a Dataset Bundle
+ */
+export const exportDatasetBundle = async (datasetId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetBundle> => {
+
+  return apiFetch<DatasetBundle>(getExportDatasetBundleUrl(datasetId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getCloneDatasetUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/clones`
+}
+
+/**
+ * Creates a deep copy of a Dataset including all documents and QA pairs.
+ * @summary Clone a Dataset
+ */
+export const cloneDataset = async (datasetId: string,
+    cloneDatasetReq?: CloneDatasetReq, options?: Parameters<typeof apiFetch>[1]): Promise<Dataset> => {
+
+  return apiFetch<Dataset>(getCloneDatasetUrl(datasetId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', cloneDatasetReq, options?.headers)
   }
 );}
 
@@ -903,6 +1014,238 @@ export const deleteDatasetQaPair = async (datasetId: string,
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getBatchDeleteDatasetQaPairsUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/qa-pairs/batch-delete`
+}
+
+/**
+ * Deletes multiple QA Pairs from a Dataset in a single transaction.
+ * @summary Batch Delete Dataset QA Pairs
+ */
+export const batchDeleteDatasetQaPairs = async (datasetId: string,
+    batchDeleteDatasetQaPairsReq: BatchDeleteDatasetQaPairsReq, options?: Parameters<typeof apiFetch>[1]): Promise<BatchDeleteDatasetQaPairsResp> => {
+
+  return apiFetch<BatchDeleteDatasetQaPairsResp>(getBatchDeleteDatasetQaPairsUrl(datasetId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', batchDeleteDatasetQaPairsReq, options?.headers)
+  }
+);}
+
+
+
+export const getBatchUpdateDatasetQaPairsUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/qa-pairs/batch-update`
+}
+
+/**
+ * Updates metadata across multiple Dataset QA Pairs in a single transaction.
+ * @summary Batch Update Dataset QA Pairs
+ */
+export const batchUpdateDatasetQaPairs = async (datasetId: string,
+    batchUpdateDatasetQaPairsReq: BatchUpdateDatasetQaPairsReq, options?: Parameters<typeof apiFetch>[1]): Promise<BatchUpdateDatasetQaPairsResp> => {
+
+  return apiFetch<BatchUpdateDatasetQaPairsResp>(getBatchUpdateDatasetQaPairsUrl(datasetId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', batchUpdateDatasetQaPairsReq, options?.headers)
+  }
+);}
+
+
+
+export const getReorderDatasetQaPairsUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/qa-pairs/order`
+}
+
+/**
+ * Updates sort order for Dataset QA Pairs atomically.
+ * @summary Reorder Dataset QA Pairs
+ */
+export const reorderDatasetQaPairs = async (datasetId: string,
+    reorderDatasetQaPairsReq: ReorderDatasetQaPairsReq, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getReorderDatasetQaPairsUrl(datasetId),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', reorderDatasetQaPairsReq, options?.headers)
+  }
+);}
+
+
+
+export const getGenerateDatasetQaPairsUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/generated-qa-pairs`
+}
+
+/**
+ * Synthesizes grounded competency QA Pairs from CSV tables and ontology documents in a Dataset.
+ * @summary Generate Dataset QA Pairs
+ */
+export const generateDatasetQaPairs = async (datasetId: string,
+    generateDatasetQaPairsReq?: GenerateDatasetQaPairsReq, options?: Parameters<typeof apiFetch>[1]): Promise<GenerateDatasetQaPairsResp> => {
+
+  return apiFetch<GenerateDatasetQaPairsResp>(getGenerateDatasetQaPairsUrl(datasetId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', generateDatasetQaPairsReq, options?.headers)
+  }
+);}
+
+
+
+export const getSynthesizeDatasetOntologyDraftUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/ontology-drafts`
+}
+
+/**
+ * Synthesizes a W3C Turtle ontology draft from CSV documents in a Dataset and optionally saves it as a new Dataset Document.
+ * @summary Synthesize Dataset Ontology Draft
+ */
+export const synthesizeDatasetOntologyDraft = async (datasetId: string,
+    synthesizeDatasetOntologyDraftReq?: SynthesizeDatasetOntologyDraftReq, options?: Parameters<typeof apiFetch>[1]): Promise<SynthesizeDatasetOntologyDraftResp> => {
+
+  return apiFetch<SynthesizeDatasetOntologyDraftResp>(getSynthesizeDatasetOntologyDraftUrl(datasetId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', synthesizeDatasetOntologyDraftReq, options?.headers)
+  }
+);}
+
+
+
+export const getListDatasetSnapshotsUrl = (datasetId: string,
+    params?: ListDatasetSnapshotsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/datasets/${datasetId}/snapshots?${stringifiedParams}` : `/api/v1/datasets/${datasetId}/snapshots`
+}
+
+/**
+ * Lists immutable version snapshots for a Dataset with pagination.
+ * @summary List Dataset Snapshots
+ */
+export const listDatasetSnapshots = async (datasetId: string,
+    params?: ListDatasetSnapshotsParams, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetSnapshotPage> => {
+
+  return apiFetch<DatasetSnapshotPage>(getListDatasetSnapshotsUrl(datasetId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getCreateDatasetSnapshotUrl = (datasetId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/snapshots`
+}
+
+/**
+ * Captures an immutable snapshot of Dataset QA Pairs and document manifest.
+ * @summary Create a Dataset Snapshot
+ */
+export const createDatasetSnapshot = async (datasetId: string,
+    createDatasetSnapshotReq: CreateDatasetSnapshotReq, options?: Parameters<typeof apiFetch>[1]): Promise<DatasetSnapshot> => {
+
+  return apiFetch<DatasetSnapshot>(getCreateDatasetSnapshotUrl(datasetId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createDatasetSnapshotReq, options?.headers)
+  }
+);}
+
+
+
+export const getDeleteDatasetSnapshotUrl = (datasetId: string,
+    snapshotId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/snapshots/${snapshotId}`
+}
+
+/**
+ * Deletes a Dataset Snapshot.
+ * @summary Delete a Dataset Snapshot
+ */
+export const deleteDatasetSnapshot = async (datasetId: string,
+    snapshotId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteDatasetSnapshotUrl(datasetId,snapshotId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getRestoreDatasetSnapshotUrl = (datasetId: string,
+    snapshotId: string,) => {
+
+
+
+
+  return `/api/v1/datasets/${datasetId}/snapshots/${snapshotId}/restores`
+}
+
+/**
+ * Restores Dataset QA Pairs from a saved Dataset Snapshot.
+ * @summary Restore a Dataset Snapshot
+ */
+export const restoreDatasetSnapshot = async (datasetId: string,
+    snapshotId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Dataset> => {
+
+  return apiFetch<Dataset>(getRestoreDatasetSnapshotUrl(datasetId,snapshotId),
+  {
+    ...options,
+    method: 'POST'
 
 
   }

@@ -1,5 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, rmSync } from 'node:fs';
+import {
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
 import { mkdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
@@ -12,20 +18,29 @@ const CONTROL_CHAR_PATTERN = /[\x00-\x1F\x7F]/;
 
 const EXTENSION_MIME_TYPES: Readonly<Record<string, string>> = {
   '.csv': 'text/csv',
+  '.ddl': 'application/sql',
   '.doc': 'application/msword',
   '.docx':
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   '.htm': 'text/html',
   '.html': 'text/html',
   '.json': 'application/json',
+  '.jsonld': 'application/ld+json',
   '.jsonl': 'application/x-ndjson',
   '.md': 'text/markdown',
   '.markdown': 'text/markdown',
+  '.n3': 'text/turtle',
+  '.nt': 'application/n-triples',
+  '.owl': 'application/rdf+xml',
   '.pdf': 'application/pdf',
   '.ppt': 'application/vnd.ms-powerpoint',
   '.pptx':
     'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.rdf': 'application/rdf+xml',
+  '.sql': 'application/sql',
   '.tsv': 'text/tab-separated-values',
+  '.ttl': 'text/turtle',
+  '.turtle': 'text/turtle',
   '.txt': 'text/plain',
   '.xls': 'application/vnd.ms-excel',
   '.xlsx':
@@ -214,6 +229,43 @@ export function removeDocumentFile(
 ): void {
   const filePath = resolveDocumentFilePath(storageDir, datasetId, documentId);
   rmSync(filePath, { force: true });
+}
+
+export function readDocumentBuffer(
+  storageDir: string,
+  datasetId: string,
+  documentId: string,
+): Buffer | null {
+  const filePath = resolveDocumentFilePath(storageDir, datasetId, documentId);
+  if (!existsSync(filePath)) {
+    return null;
+  }
+  return readFileSync(filePath);
+}
+
+export function isTextDocumentBuffer(
+  fileName: string,
+  mimeType: string,
+  buffer: Buffer,
+): boolean {
+  if (buffer.includes(0)) {
+    return false;
+  }
+  const lowerMime = mimeType.toLowerCase();
+  if (
+    lowerMime.startsWith('text/') ||
+    lowerMime.includes('json') ||
+    lowerMime.includes('xml') ||
+    lowerMime.includes('yaml') ||
+    lowerMime.includes('sql') ||
+    lowerMime.includes('turtle') ||
+    lowerMime.includes('n-triples')
+  ) {
+    return true;
+  }
+  return /\.(csv|tsv|txt|md|markdown|json|jsonl|jsonld|ttl|turtle|n3|nt|owl|rdf|xml|sql|ddl|yaml|yml|html|htm)$/i.test(
+    fileName,
+  );
 }
 
 export function removeDatasetStorage(
