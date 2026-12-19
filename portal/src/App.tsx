@@ -12,6 +12,7 @@ import { DataSourcesPage } from "@/pages/data-sources/DataSourcesPage";
 import { DatasetDetailPage } from "@/pages/datasets/DatasetDetailPage";
 import { DatasetsPage } from "@/pages/datasets/DatasetsPage";
 import { PlatformsPage } from "@/pages/platforms/PlatformsPage";
+import { ReportsPage } from "@/pages/reports/ReportsPage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import "./App.css";
 
@@ -39,7 +40,7 @@ function AppShell() {
           <Routes>
             <Route element={null} path="/" />
             <Route element={null} path="/evaluations/*" />
-            <Route element={null} path="/reports/*" />
+            <Route element={<ReportsPage />} path="/reports/*" />
             <Route element={<DatasetsPage />} path="/datasets" />
             <Route
               element={<DatasetDetailPage />}

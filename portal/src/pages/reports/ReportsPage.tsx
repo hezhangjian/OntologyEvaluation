@@ -1,0 +1,239 @@
+import { useMemo, useState } from "react";
+import { Database, FileCheck, Search, Server, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Select, type SelectOption } from "@/components/select/Select";
+import { formatTimestamp } from "@/pages/datasets/dataset-utils";
+import { SAMPLE_REPORTS } from "./sample-reports";
+import type { ReportItem } from "./types";
+import "./ReportsPage.css";
+
+export function ReportsPage() {
+  const { t, i18n } = useTranslation();
+
+  const [items, setItems] = useState<ReportItem[]>(() => [...SAMPLE_REPORTS]);
+  const [keyword, setKeyword] = useState("");
+  const [platformFilter, setPlatformFilter] = useState("");
+  const [datasetFilter, setDatasetFilter] = useState("");
+
+  const platformOptions = useMemo<readonly SelectOption[]>(() => {
+    const map = new Map<string, string>();
+    for (const item of items) {
+      map.set(item.platformId, item.platformName);
+    }
+    return [
+      { label: t("reports.allPlatforms"), muted: true, value: "" },
+      ...Array.from(map.entries()).map(([value, label]) => ({
+        label,
+        value,
+      })),
+    ];
+  }, [items, t]);
+
+  const datasetOptions = useMemo<readonly SelectOption[]>(() => {
+    const map = new Map<string, string>();
+    for (const item of items) {
+      map.set(item.datasetId, item.datasetName);
+    }
+    return [
+      { label: t("reports.allDatasets"), muted: true, value: "" },
+      ...Array.from(map.entries()).map(([value, label]) => ({
+        label,
+        value,
+      })),
+    ];
+  }, [items, t]);
+
+  const filteredItems = useMemo(() => {
+    const query = keyword.trim().toLowerCase();
+    return items.filter((item) => {
+      if (platformFilter && item.platformId !== platformFilter) {
+        return false;
+      }
+      if (datasetFilter && item.datasetId !== datasetFilter) {
+        return false;
+      }
+      if (!query) {
+        return true;
+      }
+      const haystack = [
+        item.name,
+        item.evaluationName,
+        item.platformName,
+        item.datasetName,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(query);
+    });
+  }, [datasetFilter, items, keyword, platformFilter]);
+
+  const hasActiveFilters = Boolean(
+    keyword.trim() || platformFilter || datasetFilter,
+  );
+
+  const handleDelete = (report: ReportItem) => {
+    if (!window.confirm(t("reports.deleteConfirm", { name: report.name }))) {
+      return;
+    }
+    setItems((prev) => prev.filter((item) => item.id !== report.id));
+  };
+
+  const clearFilters = () => {
+    setKeyword("");
+    setPlatformFilter("");
+    setDatasetFilter("");
+  };
+
+  return (
+    <div className="reports-page">
+      <div className="reports-toolbar">
+        <div className="reports-toolbar-left">
+          <div className="reports-search">
+            <Search
+              aria-hidden="true"
+              className="reports-search-icon"
+              size={14}
+            />
+            <input
+              aria-label={t("reports.searchPlaceholder")}
+              className="reports-search-input"
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder={t("reports.searchPlaceholder")}
+              type="search"
+              value={keyword}
+            />
+          </div>
+
+          <div className="reports-filter-select">
+            <Select
+              id="reports-platform-filter"
+              onChange={setPlatformFilter}
+              options={platformOptions}
+              value={platformFilter}
+            />
+          </div>
+
+          <div className="reports-filter-select">
+            <Select
+              id="reports-dataset-filter"
+              onChange={setDatasetFilter}
+              options={datasetOptions}
+              value={datasetFilter}
+            />
+          </div>
+
+          {hasActiveFilters && (
+            <button
+              className="reports-btn reports-btn-secondary"
+              onClick={clearFilters}
+              type="button"
+            >
+              {t("reports.clearFilters")}
+            </button>
+          )}
+        </div>
+
+        <span className="reports-count">
+          {t("reports.count", { count: filteredItems.length })}
+        </span>
+      </div>
+
+      {items.length === 0 ? (
+        <div className="reports-empty">
+          <FileCheck aria-hidden="true" size={20} />
+          <span>{t("reports.empty")}</span>
+        </div>
+      ) : filteredItems.length === 0 ? (
+        <div className="reports-empty">
+          <span>{t("reports.filterEmpty")}</span>
+          {hasActiveFilters && (
+            <button
+              className="reports-btn reports-btn-secondary"
+              onClick={clearFilters}
+              type="button"
+            >
+              {t("reports.clearFilters")}
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="reports-table-wrap">
+          <table className="reports-table">
+            <thead>
+              <tr>
+                <th>{t("reports.colName")}</th>
+                <th>{t("reports.colPlatform")}</th>
+                <th>{t("reports.colDataset")}</th>
+                <th className="is-created">{t("reports.colCreatedAt")}</th>
+                <th className="is-actions">{t("reports.colActions")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredItems.map((report) => (
+                <tr className="reports-row" key={report.id}>
+                  <td>
+                    <div className="reports-name-cell">
+                      <span className="reports-row-icon">
+                        <FileCheck aria-hidden="true" size={14} />
+                      </span>
+                      <div className="reports-name-meta">
+                        <span className="reports-name" title={report.name}>
+                          {report.name}
+                        </span>
+                        <span
+                          className="reports-sub"
+                          title={report.evaluationName}
+                        >
+                          {report.evaluationName}
+                        </span>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td>
+                    <div className="reports-platform-cell">
+                      <span className="reports-platform-pill">
+                        <Server aria-hidden="true" size={12} />
+                        <span>{report.platformName}</span>
+                      </span>
+                      <span className="reports-connector-tag">
+                        {report.connectorId}
+                      </span>
+                    </div>
+                  </td>
+
+                  <td>
+                    <span className="reports-dataset-name">
+                      <Database aria-hidden="true" size={13} />
+                      <span>{report.datasetName}</span>
+                    </span>
+                  </td>
+
+                  <td className="is-created">
+                    <span className="reports-cell-muted">
+                      {formatTimestamp(report.createdAt, i18n.language)}
+                    </span>
+                  </td>
+
+                  <td className="is-actions">
+                    <div className="reports-row-actions">
+                      <button
+                        aria-label={t("reports.deleteAction")}
+                        className="reports-icon-btn is-danger"
+                        onClick={() => handleDelete(report)}
+                        title={t("reports.deleteAction")}
+                        type="button"
+                      >
+                        <Trash2 aria-hidden="true" size={14} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
