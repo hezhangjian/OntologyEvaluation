@@ -181,7 +181,7 @@ export function DatasetsPage() {
               <div className="dataset-card-header">
                 <div className="dataset-card-identity">
                   <span className="dataset-card-icon">
-                    <Database aria-hidden="true" size={15} />
+                    <Database aria-hidden="true" size={17} />
                   </span>
                   <span className="dataset-card-name" title={dataset.name}>
                     {dataset.name}
