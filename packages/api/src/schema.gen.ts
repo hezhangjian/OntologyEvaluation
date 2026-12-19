@@ -602,6 +602,56 @@ export interface LlmModelList {
   items?: LlmModel[];
 }
 
+export interface Report {
+  id?: string;
+  name?: string;
+  evaluationName?: string;
+  platformId?: string;
+  platformName?: string;
+  connectorId?: ConnectorId;
+  datasetId?: string;
+  datasetName?: string;
+  createdAt?: string;
+}
+
+export interface CreateReportReq {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  name: string;
+  /** @maxLength 128 */
+  evaluationName?: string;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  platformId: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  platformName: string;
+  connectorId?: ConnectorId;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  datasetId: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  datasetName: string;
+}
+
+export interface ReportPage {
+  items?: Report[];
+  total?: number;
+  limit?: number;
+  offset?: number;
+}
+
 /**
  * Invalid request.
  */
@@ -696,6 +746,16 @@ export type ImportDatasetQaPairsBody = {
 };
 
 export type ListPlatformsParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** @minimum 0 */
+  offset?: OffsetParameter;
+};
+
+export type ListReportsParams = {
   /**
    * @minimum 1
    * @maximum 200

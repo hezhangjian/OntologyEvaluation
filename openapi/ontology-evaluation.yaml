@@ -14,6 +14,8 @@ tags:
     description: Evaluation datasets.
   - name: Platform
     description: Ontology platforms.
+  - name: Report
+    description: Evaluation reports.
   - name: Setting
     description: System settings.
 
@@ -710,6 +712,77 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/reports:
+    get:
+      tags:
+        - Report
+      operationId: listReports
+      summary: List Reports
+      description: Lists Reports with pagination.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated Reports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+    post:
+      tags:
+        - Report
+      operationId: createReport
+      summary: Create a Report
+      description: Creates a Report.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportReq"
+      responses:
+        "201":
+          description: Created Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/reports/{reportId}:
+    parameters:
+      - $ref: "#/components/parameters/ReportId"
+    get:
+      tags:
+        - Report
+      operationId: getReport
+      summary: Get a Report
+      description: Gets a Report.
+      responses:
+        "200":
+          description: Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags:
+        - Report
+      operationId: deleteReport
+      summary: Delete a Report
+      description: Deletes a Report.
+      responses:
+        "204":
+          description: Deleted Report.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/settings/llm:
     get:
       tags:
@@ -832,6 +905,13 @@ components:
         maxLength: 32
     PlatformId:
       name: platformId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
+    ReportId:
+      name: reportId
       in: path
       required: true
       schema:
@@ -1666,3 +1746,74 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LlmModel"
+
+    Report:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        evaluationName:
+          type: string
+        platformId:
+          type: string
+        platformName:
+          type: string
+        connectorId:
+          $ref: "#/components/schemas/ConnectorId"
+        datasetId:
+          type: string
+        datasetName:
+          type: string
+        createdAt:
+          type: string
+
+    CreateReportReq:
+      type: object
+      required:
+        - name
+        - platformId
+        - platformName
+        - datasetId
+        - datasetName
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        evaluationName:
+          type: string
+          maxLength: 128
+        platformId:
+          type: string
+          minLength: 1
+          maxLength: 32
+        platformName:
+          type: string
+          minLength: 1
+          maxLength: 64
+        connectorId:
+          $ref: "#/components/schemas/ConnectorId"
+        datasetId:
+          type: string
+          minLength: 1
+          maxLength: 32
+        datasetName:
+          type: string
+          minLength: 1
+          maxLength: 64
+
+    ReportPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Report"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer

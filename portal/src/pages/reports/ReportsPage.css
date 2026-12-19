@@ -226,6 +226,31 @@
   gap: 2px;
 }
 
+.reports-state {
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+
+.reports-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  color: #dc2626;
+  font-size: 13px;
+}
+
+:root.dark .reports-error,
+:root[data-theme="dark"] .reports-error {
+  color: #f87171;
+}
+
 .reports-empty {
   display: flex;
   flex-direction: column;

@@ -10,6 +10,7 @@ import type {
   CreateDatasetReq,
   CreateDatasetTablesReq,
   CreatePlatformReq,
+  CreateReportReq,
   DataSource,
   DataSourcePage,
   DataSourceTableList,
@@ -32,10 +33,13 @@ import type {
   ListDatasetsParams,
   ListLlmModelsReq,
   ListPlatformsParams,
+  ListReportsParams,
   LlmModelList,
   LlmSettings,
   Platform,
   PlatformPage,
+  Report,
+  ReportPage,
   TestDataSourceReq,
   TestDataSourceResp,
   UpdateDataSourceReq,
@@ -979,6 +983,111 @@ export const getDeletePlatformUrl = (platformId: string,) => {
 export const deletePlatform = async (platformId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
 
   return apiFetch<void>(getDeletePlatformUrl(platformId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getListReportsUrl = (params?: ListReportsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports?${stringifiedParams}` : `/api/v1/reports`
+}
+
+/**
+ * Lists Reports with pagination.
+ * @summary List Reports
+ */
+export const listReports = async (params?: ListReportsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ReportPage> => {
+
+  return apiFetch<ReportPage>(getListReportsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getCreateReportUrl = () => {
+
+
+
+
+  return `/api/v1/reports`
+}
+
+/**
+ * Creates a Report.
+ * @summary Create a Report
+ */
+export const createReport = async (createReportReq: CreateReportReq, options?: Parameters<typeof apiFetch>[1]): Promise<Report> => {
+
+  return apiFetch<Report>(getCreateReportUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createReportReq, options?.headers)
+  }
+);}
+
+
+
+export const getGetReportUrl = (reportId: string,) => {
+
+
+
+
+  return `/api/v1/reports/${reportId}`
+}
+
+/**
+ * Gets a Report.
+ * @summary Get a Report
+ */
+export const getReport = async (reportId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Report> => {
+
+  return apiFetch<Report>(getGetReportUrl(reportId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getDeleteReportUrl = (reportId: string,) => {
+
+
+
+
+  return `/api/v1/reports/${reportId}`
+}
+
+/**
+ * Deletes a Report.
+ * @summary Delete a Report
+ */
+export const deleteReport = async (reportId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteReportUrl(reportId),
   {
     ...options,
     method: 'DELETE'

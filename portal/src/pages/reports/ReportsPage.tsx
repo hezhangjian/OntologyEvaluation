@@ -1,24 +1,62 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ApiError,
+  deleteReport,
+  listReports,
+} from "@ontology-evaluation/api/client";
+import type { Report } from "@ontology-evaluation/api/types";
 import { Database, FileCheck, Search, Server, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Select, type SelectOption } from "@/components/select/Select";
 import { formatTimestamp } from "@/pages/datasets/dataset-utils";
-import { SAMPLE_REPORTS } from "./sample-reports";
-import type { ReportItem } from "./types";
 import "./ReportsPage.css";
+
+function extractReportApiError(error: unknown, fallback: string): string {
+  if (
+    error instanceof ApiError &&
+    error.data &&
+    typeof error.data === "object" &&
+    "message" in error.data &&
+    typeof error.data.message === "string"
+  ) {
+    return error.data.message;
+  }
+  return fallback;
+}
 
 export function ReportsPage() {
   const { t, i18n } = useTranslation();
 
-  const [items, setItems] = useState<ReportItem[]>(() => [...SAMPLE_REPORTS]);
+  const [items, setItems] = useState<Report[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [keyword, setKeyword] = useState("");
   const [platformFilter, setPlatformFilter] = useState("");
   const [datasetFilter, setDatasetFilter] = useState("");
 
+  const loadReports = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const page = await listReports({ limit: 200 });
+      setItems(page.items ?? []);
+    } catch (err) {
+      setError(extractReportApiError(err, t("reports.loadError")));
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    void loadReports();
+  }, [loadReports]);
+
   const platformOptions = useMemo<readonly SelectOption[]>(() => {
     const map = new Map<string, string>();
     for (const item of items) {
-      map.set(item.platformId, item.platformName);
+      if (item.platformId && item.platformName) {
+        map.set(item.platformId, item.platformName);
+      }
     }
     return [
       { label: t("reports.allPlatforms"), muted: true, value: "" },
@@ -32,7 +70,9 @@ export function ReportsPage() {
   const datasetOptions = useMemo<readonly SelectOption[]>(() => {
     const map = new Map<string, string>();
     for (const item of items) {
-      map.set(item.datasetId, item.datasetName);
+      if (item.datasetId && item.datasetName) {
+        map.set(item.datasetId, item.datasetName);
+      }
     }
     return [
       { label: t("reports.allDatasets"), muted: true, value: "" },
@@ -56,10 +96,10 @@ export function ReportsPage() {
         return true;
       }
       const haystack = [
-        item.name,
-        item.evaluationName,
-        item.platformName,
-        item.datasetName,
+        item.name ?? "",
+        item.evaluationName ?? "",
+        item.platformName ?? "",
+        item.datasetName ?? "",
       ]
         .join(" ")
         .toLowerCase();
@@ -71,11 +111,23 @@ export function ReportsPage() {
     keyword.trim() || platformFilter || datasetFilter,
   );
 
-  const handleDelete = (report: ReportItem) => {
-    if (!window.confirm(t("reports.deleteConfirm", { name: report.name }))) {
+  const handleDelete = async (report: Report) => {
+    if (
+      !report.id ||
+      !window.confirm(
+        t("reports.deleteConfirm", { name: report.name ?? report.id }),
+      )
+    ) {
       return;
     }
-    setItems((prev) => prev.filter((item) => item.id !== report.id));
+
+    setError(null);
+    try {
+      await deleteReport(report.id);
+      await loadReports();
+    } catch (err) {
+      setError(extractReportApiError(err, t("reports.deleteError")));
+    }
   };
 
   const clearFilters = () => {
@@ -134,11 +186,26 @@ export function ReportsPage() {
         </div>
 
         <span className="reports-count">
-          {t("reports.count", { count: filteredItems.length })}
+          {!loading ? t("reports.count", { count: filteredItems.length }) : ""}
         </span>
       </div>
 
-      {items.length === 0 ? (
+      {error && (
+        <div className="reports-error" role="alert">
+          <span>{error}</span>
+          <button
+            className="reports-btn reports-btn-secondary"
+            onClick={() => void loadReports()}
+            type="button"
+          >
+            {t("reports.retry")}
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="reports-state">{t("reports.loading")}</div>
+      ) : items.length === 0 ? (
         <div className="reports-empty">
           <FileCheck aria-hidden="true" size={20} />
           <span>{t("reports.empty")}</span>
@@ -180,12 +247,14 @@ export function ReportsPage() {
                         <span className="reports-name" title={report.name}>
                           {report.name}
                         </span>
-                        <span
-                          className="reports-sub"
-                          title={report.evaluationName}
-                        >
-                          {report.evaluationName}
-                        </span>
+                        {report.evaluationName && (
+                          <span
+                            className="reports-sub"
+                            title={report.evaluationName}
+                          >
+                            {report.evaluationName}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </td>
@@ -196,9 +265,11 @@ export function ReportsPage() {
                         <Server aria-hidden="true" size={12} />
                         <span>{report.platformName}</span>
                       </span>
-                      <span className="reports-connector-tag">
-                        {report.connectorId}
-                      </span>
+                      {report.connectorId && (
+                        <span className="reports-connector-tag">
+                          {report.connectorId}
+                        </span>
+                      )}
                     </div>
                   </td>
 
@@ -220,7 +291,7 @@ export function ReportsPage() {
                       <button
                         aria-label={t("reports.deleteAction")}
                         className="reports-icon-btn is-danger"
-                        onClick={() => handleDelete(report)}
+                        onClick={() => void handleDelete(report)}
                         title={t("reports.deleteAction")}
                         type="button"
                       >
