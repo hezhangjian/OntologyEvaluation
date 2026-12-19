@@ -461,27 +461,30 @@ export function completeTaskRecord(
     taskId: string;
     reportId: string;
     startedAtMs: number;
-    reportStageStartedAtMs: number;
-    reportDetail: string;
+    evaluateStageStartedAtMs: number;
+    evaluateDetail: string;
   },
 ): void {
   const nowMs = Date.now();
   const now = new Date(nowMs).toISOString();
   const totalDurationMs = Math.max(0, nowMs - params.startedAtMs);
-  const reportDurationMs = Math.max(0, nowMs - params.reportStageStartedAtMs);
+  const evaluateDurationMs = Math.max(
+    0,
+    nowMs - params.evaluateStageStartedAtMs,
+  );
 
   db.transaction((tx) => {
     tx.update(taskStage)
       .set({
         status: 'completed',
-        detail: params.reportDetail,
+        detail: params.evaluateDetail,
         finishedAt: now,
-        durationMs: reportDurationMs,
+        durationMs: evaluateDurationMs,
       })
       .where(
         and(
           eq(taskStage.taskId, params.taskId),
-          eq(taskStage.stageKey, 'report'),
+          eq(taskStage.stageKey, 'evaluate'),
         ),
       )
       .run();
@@ -489,7 +492,7 @@ export function completeTaskRecord(
     tx.update(task)
       .set({
         status: 'completed',
-        currentStage: 'report',
+        currentStage: 'evaluate',
         reportId: params.reportId,
         errorMessage: null,
         finishedAt: now,

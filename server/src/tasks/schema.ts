@@ -19,7 +19,7 @@ export const TASK_STAGE_SEQUENCE: readonly {
 }[] = [
   { key: 'prepare', order: 1 },
   { key: 'modeling', order: 2 },
-  { key: 'report', order: 3 },
+  { key: 'evaluate', order: 3 },
 ];
 
 export const task = sqliteTable(

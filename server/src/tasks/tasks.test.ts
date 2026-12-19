@@ -116,7 +116,7 @@ describe('Tasks API', () => {
     assert.equal(created.stages?.length, 3);
     assert.deepEqual(
       created.stages?.map((s) => s.key),
-      ['prepare', 'modeling', 'report'],
+      ['prepare', 'modeling', 'evaluate'],
     );
     assert.equal(created.connectorId, ConnectorId.dataarts);
 
@@ -175,7 +175,7 @@ describe('Tasks API', () => {
     assert.equal(startRes.statusCode, 400);
   });
 
-  it('fails cleanly when the bound connector does not implement executeTask yet', async () => {
+  it('fails cleanly at prepare when the bound connector does not implement buildOntology yet', async () => {
     const { dataset, platform } = await seedDatasetAndPlatform();
 
     const createRes = await app.inject({
@@ -197,21 +197,30 @@ describe('Tasks API', () => {
       (t) => t.status === 'failed',
     );
     assert.equal(finished.status, 'failed');
-    assert.equal(finished.currentStage, 'modeling');
+    assert.equal(finished.currentStage, 'prepare');
     assert.match(finished.errorMessage ?? '', /not implemented/i);
-    assert.equal(finished.stages?.[0]?.status, 'completed');
-    assert.equal(finished.stages?.[1]?.status, 'failed');
+    assert.equal(finished.stages?.[0]?.status, 'failed');
+    assert.equal(finished.stages?.[1]?.status, 'pending');
     assert.equal(finished.stages?.[2]?.status, 'pending');
   });
 
-  it('completes all three stages and generates a linked report when connector executes', async () => {
+  it('completes prepareData -> buildOntology -> evaluate and writes a linked report', async () => {
     await app.close();
+    const steps: string[] = [];
+
     app = await buildApp({
       dbPath: ':memory:',
-      connectorTaskExecutors: {
-        [ConnectorId.dataarts]: async (context) => {
-          context.onProgress?.('Building ontology entities');
-          return { summary: 'Built 8 classes and 12 relations' };
+      connectorLifecycles: {
+        [ConnectorId.dataarts]: {
+          prepareData: async (ctx) => {
+            steps.push('prepare');
+            ctx.reportProgress('Syncing metadata');
+          },
+          buildOntology: async (ctx) => {
+            steps.push('modeling');
+            ctx.reportProgress('Building ontology');
+            return { entities: 8 };
+          },
         },
       },
     });
@@ -235,14 +244,11 @@ describe('Tasks API', () => {
       created.id!,
       (t) => t.status === 'completed',
     );
+    assert.deepEqual(steps, ['prepare', 'modeling']);
     assert.equal(completed.status, 'completed');
     assert.ok(completed.reportId?.startsWith('rpt_'));
     assert.equal(completed.stages?.[0]?.status, 'completed');
     assert.equal(completed.stages?.[1]?.status, 'completed');
-    assert.equal(
-      completed.stages?.[1]?.detail,
-      'Built 8 classes and 12 relations',
-    );
     assert.equal(completed.stages?.[2]?.status, 'completed');
 
     const reportRes = await app.inject({
@@ -268,14 +274,16 @@ describe('Tasks API', () => {
     let aborted = false;
     app = await buildApp({
       dbPath: ':memory:',
-      connectorTaskExecutors: {
-        [ConnectorId.dataarts]: async (context) =>
-          new Promise((_resolve, reject) => {
-            context.abortSignal.addEventListener('abort', () => {
-              aborted = true;
-              reject(new Error('Aborted'));
-            });
-          }),
+      connectorLifecycles: {
+        [ConnectorId.dataarts]: {
+          buildOntology: async (ctx) =>
+            new Promise((_resolve, reject) => {
+              ctx.signal.addEventListener('abort', () => {
+                aborted = true;
+                reject(new Error('Aborted'));
+              });
+            }),
+        },
       },
     });
 

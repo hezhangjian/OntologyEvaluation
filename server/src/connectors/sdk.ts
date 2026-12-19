@@ -14,45 +14,24 @@ export class ConnectorNotImplementedError extends Error {
   }
 }
 
-export interface ConnectorTaskDocument {
-  readonly id: string;
-  readonly fileName: string;
-  readonly mimeType: string;
-  readonly sizeBytes: number;
-  readonly filePath: string;
-}
-
-export interface ConnectorTaskTable {
-  readonly id: string;
-  readonly dataSourceId: string;
-  readonly schemaName: string;
-  readonly tableName: string;
-}
-
 export interface ConnectorTaskContext {
   readonly taskId: string;
   readonly datasetId: string;
-  readonly datasetName: string;
-  readonly documents: readonly ConnectorTaskDocument[];
-  readonly tables: readonly ConnectorTaskTable[];
-  readonly platformConfig: unknown;
-  readonly abortSignal: AbortSignal;
-  readonly onProgress?: (detail: string) => void;
+  readonly platformId: string;
+  readonly config: unknown;
+  readonly signal: AbortSignal;
+  readonly reportProgress: (detail: string) => void;
 }
 
-export interface ConnectorTaskResult {
-  readonly summary?: string;
+export interface ConnectorLifecycle {
+  prepareData?: (ctx: ConnectorTaskContext) => Promise<void>;
+  buildOntology?: (ctx: ConnectorTaskContext) => Promise<unknown>;
 }
 
-export type ConnectorTaskExecutor = (
-  context: ConnectorTaskContext,
-) => Promise<ConnectorTaskResult>;
-
-export interface ConnectorDefinition {
+export interface ConnectorDefinition extends ConnectorLifecycle {
   readonly id: ConnectorId;
   readonly name: string;
   readonly description: string;
-  readonly executeTask?: ConnectorTaskExecutor;
 }
 
 export function defineConnector(

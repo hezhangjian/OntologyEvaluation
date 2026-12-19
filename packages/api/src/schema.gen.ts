@@ -668,7 +668,7 @@ export type TaskStageKey = typeof TaskStageKey[keyof typeof TaskStageKey];
 export const TaskStageKey = {
   prepare: 'prepare',
   modeling: 'modeling',
-  report: 'report',
+  evaluate: 'evaluate',
 } as const;
 
 export type TaskStageStatus = typeof TaskStageStatus[keyof typeof TaskStageStatus];

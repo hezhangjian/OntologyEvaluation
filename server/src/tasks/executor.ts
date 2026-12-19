@@ -6,14 +6,9 @@ import type {
 import { getConnectorDefinition } from '../connectors/registry.js';
 import {
   ConnectorNotImplementedError,
-  type ConnectorTaskDocument,
-  type ConnectorTaskExecutor,
-  type ConnectorTaskTable,
+  type ConnectorLifecycle,
 } from '../connectors/sdk.js';
 import { getDataset } from '../datasets/dataset-store.js';
-import { listDatasetDocuments } from '../datasets/document-store.js';
-import { resolveDocumentFilePath } from '../datasets/storage.js';
-import { listDatasetTables } from '../datasets/table-store.js';
 import type { AppDatabase } from '../db/index.js';
 import { getStoredPlatform } from '../platforms/platform-store.js';
 import { createReport } from '../reports/report-store.js';
@@ -33,8 +28,8 @@ import {
   updateTaskStageRecord,
 } from './task-store.js';
 
-export type ConnectorTaskExecutorOverrides = Partial<
-  Record<ConnectorId, ConnectorTaskExecutor>
+export type ConnectorLifecycleOverrides = Partial<
+  Record<ConnectorId, ConnectorLifecycle>
 >;
 
 const activeControllers = new WeakMap<
@@ -105,68 +100,10 @@ function isTaskStillRunning(
   return row?.status === 'running';
 }
 
-function collectDatasetAssets(
-  db: AppDatabase,
-  storageDir: string,
-  datasetId: string,
-): { documents: ConnectorTaskDocument[]; tables: ConnectorTaskTable[] } {
-  const documents: ConnectorTaskDocument[] = [];
-  let docOffset = 0;
-  while (true) {
-    const page = listDatasetDocuments(db, datasetId, 200, docOffset);
-    if (!page || !page.items || page.items.length === 0) {
-      break;
-    }
-    for (const doc of page.items) {
-      if (!doc.id || !doc.fileName) {
-        continue;
-      }
-      documents.push({
-        id: doc.id,
-        fileName: doc.fileName,
-        mimeType: doc.mimeType ?? 'application/octet-stream',
-        sizeBytes: doc.sizeBytes ?? 0,
-        filePath: resolveDocumentFilePath(storageDir, datasetId, doc.id),
-      });
-    }
-    docOffset += page.items.length;
-    if (docOffset >= (page.total ?? documents.length)) {
-      break;
-    }
-  }
-
-  const tables: ConnectorTaskTable[] = [];
-  let tblOffset = 0;
-  while (true) {
-    const page = listDatasetTables(db, datasetId, 200, tblOffset);
-    if (!page || !page.items || page.items.length === 0) {
-      break;
-    }
-    for (const tbl of page.items) {
-      if (!tbl.id || !tbl.dataSourceId || !tbl.tableName) {
-        continue;
-      }
-      tables.push({
-        id: tbl.id,
-        dataSourceId: tbl.dataSourceId,
-        schemaName: tbl.schemaName ?? '',
-        tableName: tbl.tableName,
-      });
-    }
-    tblOffset += page.items.length;
-    if (tblOffset >= (page.total ?? tables.length)) {
-      break;
-    }
-  }
-
-  return { documents, tables };
-}
-
 export function startTaskExecution(
   db: AppDatabase,
-  storageDir: string,
   taskId: string,
-  connectorTaskExecutors?: ConnectorTaskExecutorOverrides,
+  connectorLifecycles?: ConnectorLifecycleOverrides,
 ): Task {
   const existing = getTaskRow(db, taskId);
   if (!existing) {
@@ -197,8 +134,9 @@ export function startTaskExecution(
 
   const connectorId = plat.connectorId;
   const connectorDef = getConnectorDefinition(connectorId);
-  const executor =
-    connectorTaskExecutors?.[connectorId] ?? connectorDef?.executeTask;
+  const override = connectorLifecycles?.[connectorId];
+  const prepareData = override?.prepareData ?? connectorDef?.prepareData;
+  const buildOntology = override?.buildOntology ?? connectorDef?.buildOntology;
 
   const { startedAt } = resetTaskForExecution(db, {
     taskId,
@@ -212,89 +150,86 @@ export function startTaskExecution(
   const startedAtMs = Date.parse(startedAt);
   const controller = registerAbortController(db, taskId);
 
+  const makeContext = (stageKey: TaskStageKey) => ({
+    taskId,
+    datasetId: ds.id!,
+    platformId: plat.id,
+    config: plat.config,
+    signal: controller.signal,
+    reportProgress: (detail: string) => {
+      if (!isTaskStillRunning(db, taskId, controller.signal)) {
+        return;
+      }
+      updateTaskStageRecord(db, {
+        taskId,
+        stageKey,
+        status: 'running',
+        detail,
+      });
+    },
+  });
+
   const executePipeline = async () => {
     let activeStage: TaskStageKey = 'prepare';
     let activeStageStartedAtMs = startedAtMs;
 
     try {
-      const assets = collectDatasetAssets(db, storageDir, ds.id!);
+      if (!buildOntology) {
+        throw new ConnectorNotImplementedError(connectorId, 'buildOntology');
+      }
+
+      if (prepareData) {
+        await prepareData(makeContext('prepare'));
+      }
+
       if (!isTaskStillRunning(db, taskId, controller.signal)) {
         return;
       }
 
       const prepareFinishedMs = Date.now();
-      const prepareFinishedAt = new Date(prepareFinishedMs).toISOString();
       updateTaskStageRecord(db, {
         taskId,
         stageKey: 'prepare',
         status: 'completed',
-        detail: `${assets.documents.length} documents, ${assets.tables.length} tables`,
-        finishedAt: prepareFinishedAt,
+        finishedAt: new Date(prepareFinishedMs).toISOString(),
         durationMs: Math.max(0, prepareFinishedMs - activeStageStartedAtMs),
         nextCurrentStage: 'modeling',
       });
 
       activeStage = 'modeling';
       activeStageStartedAtMs = Date.now();
-      const modelingStartedAt = new Date(activeStageStartedAtMs).toISOString();
       updateTaskStageRecord(db, {
         taskId,
         stageKey: 'modeling',
         status: 'running',
-        startedAt: modelingStartedAt,
+        startedAt: new Date(activeStageStartedAtMs).toISOString(),
         nextCurrentStage: 'modeling',
       });
 
-      if (!executor) {
-        throw new ConnectorNotImplementedError(connectorId, 'executeTask');
-      }
-
-      const modelingResult = await executor({
-        taskId,
-        datasetId: ds.id!,
-        datasetName: ds.name ?? ds.id!,
-        documents: assets.documents,
-        tables: assets.tables,
-        platformConfig: plat.config,
-        abortSignal: controller.signal,
-        onProgress: (detail) => {
-          if (!isTaskStillRunning(db, taskId, controller.signal)) {
-            return;
-          }
-          updateTaskStageRecord(db, {
-            taskId,
-            stageKey: 'modeling',
-            status: 'running',
-            detail,
-          });
-        },
-      });
+      await buildOntology(makeContext('modeling'));
 
       if (!isTaskStillRunning(db, taskId, controller.signal)) {
         return;
       }
 
       const modelingFinishedMs = Date.now();
-      const modelingFinishedAt = new Date(modelingFinishedMs).toISOString();
       updateTaskStageRecord(db, {
         taskId,
         stageKey: 'modeling',
         status: 'completed',
-        detail: modelingResult.summary?.trim() ?? '',
-        finishedAt: modelingFinishedAt,
+        finishedAt: new Date(modelingFinishedMs).toISOString(),
         durationMs: Math.max(0, modelingFinishedMs - activeStageStartedAtMs),
-        nextCurrentStage: 'report',
+        nextCurrentStage: 'evaluate',
       });
 
-      activeStage = 'report';
+      activeStage = 'evaluate';
       activeStageStartedAtMs = Date.now();
-      const reportStartedAt = new Date(activeStageStartedAtMs).toISOString();
       updateTaskStageRecord(db, {
         taskId,
-        stageKey: 'report',
+        stageKey: 'evaluate',
         status: 'running',
-        startedAt: reportStartedAt,
-        nextCurrentStage: 'report',
+        startedAt: new Date(activeStageStartedAtMs).toISOString(),
+        nextCurrentStage: 'evaluate',
       });
 
       const freshTask = getTaskRow(db, taskId);
@@ -320,8 +255,8 @@ export function startTaskExecution(
         taskId,
         reportId: createdReport.id!,
         startedAtMs,
-        reportStageStartedAtMs: activeStageStartedAtMs,
-        reportDetail: createdReport.name ?? createdReport.id!,
+        evaluateStageStartedAtMs: activeStageStartedAtMs,
+        evaluateDetail: createdReport.name ?? createdReport.id!,
       });
     } catch (error) {
       if (!isTaskStillRunning(db, taskId, controller.signal)) {

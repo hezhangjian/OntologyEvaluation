@@ -16,7 +16,7 @@ import {
   cancelTaskExecution,
   deleteTaskAndAbort,
   startTaskExecution,
-  type ConnectorTaskExecutorOverrides,
+  type ConnectorLifecycleOverrides,
 } from './executor.js';
 import { ensureTaskTables } from './schema.js';
 import {
@@ -28,7 +28,7 @@ import {
 } from './task-store.js';
 
 export interface TaskRouteOptions {
-  connectorTaskExecutors?: ConnectorTaskExecutorOverrides;
+  connectorLifecycles?: ConnectorLifecycleOverrides;
 }
 
 const paginationQuerystringSchema = {
@@ -114,9 +114,8 @@ export async function registerTaskRoutes(
         if (request.body.autoStart && created.id && created.connectorId) {
           const started = startTaskExecution(
             app.db,
-            app.storageDir,
             created.id,
-            options.connectorTaskExecutors,
+            options.connectorLifecycles,
           );
           return reply.code(201).send(started);
         }
@@ -169,9 +168,8 @@ export async function registerTaskRoutes(
       try {
         return startTaskExecution(
           app.db,
-          app.storageDir,
           request.params.taskId,
-          options.connectorTaskExecutors,
+          options.connectorLifecycles,
         );
       } catch (error) {
         return handleTaskError(error, reply);

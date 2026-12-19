@@ -42,7 +42,11 @@ import {
 import { extractTaskApiError, formatTaskDuration } from "./task-utils";
 import "./TasksPage.css";
 
-const STAGE_ORDER: readonly TaskStageKey[] = ["prepare", "modeling", "report"];
+const STAGE_ORDER: readonly TaskStageKey[] = [
+  "prepare",
+  "modeling",
+  "evaluate",
+];
 
 function StageStatusIcon({ status }: { status?: string }) {
   if (status === "running") {
