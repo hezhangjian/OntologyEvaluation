@@ -34,7 +34,7 @@
   align-items: center;
   gap: 9px;
   min-width: 0;
-  overflow: hidden;
+  overflow-x: clip;
   text-decoration: none;
 }
 
@@ -53,11 +53,11 @@
   font-size: 12px;
   font-weight: 650;
   letter-spacing: -0.01em;
-  line-height: 13px;
+  line-height: 1.35;
 }
 
 .sidebar-title > span {
-  overflow: hidden;
+  overflow-x: clip;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
