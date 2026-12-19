@@ -1,13 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ApiError,
+  exportDatasetBundle,
   getDataset,
+  listDatasetDocuments,
+  listDatasetQaPairs,
   updateDataset,
 } from "@ontology-evaluation/api/client";
-import type { Dataset } from "@ontology-evaluation/api/types";
+import type {
+  Dataset,
+  DatasetDocument,
+  DatasetQaPair,
+} from "@ontology-evaluation/api/types";
 import {
   ArrowLeft,
+  Camera,
   Database,
+  Download,
+  FileDown,
   FileText,
   MessageSquareText,
   Pencil,
@@ -16,11 +26,19 @@ import {
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { usePageBreadcrumbs } from "@/components/app-header/BreadcrumbContext";
+import { useToast } from "@/context/ToastContext";
+import { buildDatasetSpecMarkdown } from "@/lib/dataset-spec-export";
 import { DatasetDocumentsTab } from "./DatasetDocumentsTab";
 import { DatasetFormModal, type DatasetFormValues } from "./DatasetFormModal";
+import { DatasetQaGeneratorModal } from "./DatasetQaGeneratorModal";
 import { DatasetQaPairsTab } from "./DatasetQaPairsTab";
+import { DatasetSnapshotsModal } from "./DatasetSnapshotsModal";
 import { DatasetTablesTab } from "./DatasetTablesTab";
-import { extractDatasetApiError } from "./dataset-utils";
+import {
+  buildExportFilePrefix,
+  extractDatasetApiError,
+  triggerTextDownload,
+} from "./dataset-utils";
 import "./DatasetsPage.css";
 
 type DatasetDetailTabKey = "documents" | "tables" | "qaPairs";
@@ -28,6 +46,7 @@ type DatasetDetailTabKey = "documents" | "tables" | "qaPairs";
 export function DatasetDetailPage() {
   const { datasetId = "" } = useParams();
   const { t } = useTranslation();
+  const { pushToast } = useToast();
 
   const [dataset, setDataset] = useState<Dataset | null>(null);
   const [loading, setLoading] = useState(true);
@@ -35,6 +54,9 @@ export function DatasetDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<DatasetDetailTabKey>("documents");
   const [editOpen, setEditOpen] = useState(false);
+  const [snapshotsOpen, setSnapshotsOpen] = useState(false);
+  const [generatorOpen, setGeneratorOpen] = useState(false);
+  const [refreshSeq, setRefreshSeq] = useState(0);
 
   const breadcrumbItems = useMemo(
     () => [
@@ -54,6 +76,7 @@ export function DatasetDetailPage() {
     try {
       const data = await getDataset(datasetId);
       setDataset(data);
+      setRefreshSeq((n) => n + 1);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setNotFound(true);
@@ -78,6 +101,67 @@ export function DatasetDetailPage() {
     const updated = await updateDataset(datasetId, values);
     setDataset(updated);
     setEditOpen(false);
+  };
+
+  const handleExportBundle = async () => {
+    if (!dataset?.id) return;
+    try {
+      const bundle = await exportDatasetBundle(dataset.id);
+      const prefix = buildExportFilePrefix(dataset.name, dataset.id);
+      triggerTextDownload(
+        `${prefix}-bundle.json`,
+        `${JSON.stringify(bundle, null, 2)}\n`,
+        "application/json;charset=utf-8",
+      );
+      pushToast(t("datasets.bundleExported"), "success");
+    } catch (err) {
+      setError(extractDatasetApiError(err, t("datasets.detailLoadError")));
+    }
+  };
+
+  const handleExportSpec = async () => {
+    if (!dataset?.id) return;
+    try {
+      const allDocs: DatasetDocument[] = [];
+      let docOffset = 0;
+      while (true) {
+        const page = await listDatasetDocuments(dataset.id, {
+          limit: 200,
+          offset: docOffset,
+        });
+        const batch = page.items ?? [];
+        allDocs.push(...batch);
+        docOffset += batch.length;
+        if (batch.length === 0 || docOffset >= (page.total ?? allDocs.length)) {
+          break;
+        }
+      }
+
+      const allQa: DatasetQaPair[] = [];
+      let qaOffset = 0;
+      while (true) {
+        const page = await listDatasetQaPairs(dataset.id, {
+          limit: 200,
+          offset: qaOffset,
+        });
+        const batch = page.items ?? [];
+        allQa.push(...batch);
+        qaOffset += batch.length;
+        if (batch.length === 0 || qaOffset >= (page.total ?? allQa.length)) {
+          break;
+        }
+      }
+
+      const md = buildDatasetSpecMarkdown(dataset, allDocs, allQa);
+      const prefix = buildExportFilePrefix(dataset.name, dataset.id);
+      triggerTextDownload(
+        `${prefix}-spec.md`,
+        md,
+        "text/markdown;charset=utf-8",
+      );
+    } catch (err) {
+      setError(extractDatasetApiError(err, t("datasets.detailLoadError")));
+    }
   };
 
   if (loading && !dataset) {
@@ -138,14 +222,40 @@ export function DatasetDetailPage() {
               </div>
             </div>
 
-            <button
-              className="datasets-btn datasets-btn-secondary"
-              onClick={() => setEditOpen(true)}
-              type="button"
-            >
-              <Pencil aria-hidden="true" size={14} />
-              <span>{t("datasets.editAction")}</span>
-            </button>
+            <div className="datasets-toolbar-actions">
+              <button
+                className="datasets-btn datasets-btn-secondary"
+                onClick={() => setSnapshotsOpen(true)}
+                type="button"
+              >
+                <Camera aria-hidden="true" size={14} />
+                <span>{t("datasets.snapshotsBtn")}</span>
+              </button>
+              <button
+                className="datasets-btn datasets-btn-secondary"
+                onClick={() => void handleExportSpec()}
+                type="button"
+              >
+                <FileDown aria-hidden="true" size={14} />
+                <span>{t("datasets.exportSpecBtn")}</span>
+              </button>
+              <button
+                className="datasets-btn datasets-btn-secondary"
+                onClick={() => void handleExportBundle()}
+                type="button"
+              >
+                <Download aria-hidden="true" size={14} />
+                <span>{t("datasets.exportBundleBtn")}</span>
+              </button>
+              <button
+                className="datasets-btn datasets-btn-secondary"
+                onClick={() => setEditOpen(true)}
+                type="button"
+              >
+                <Pencil aria-hidden="true" size={14} />
+                <span>{t("datasets.editAction")}</span>
+              </button>
+            </div>
           </div>
 
           <div className="datasets-tabs" role="tablist">
@@ -208,6 +318,7 @@ export function DatasetDetailPage() {
             <DatasetDocumentsTab
               datasetId={datasetId}
               onChanged={() => void loadDataset()}
+              refreshSeq={refreshSeq}
             />
           ) : activeTab === "tables" ? (
             <DatasetTablesTab
@@ -219,6 +330,8 @@ export function DatasetDetailPage() {
               datasetId={datasetId}
               datasetName={dataset.name}
               onChanged={() => void loadDataset()}
+              onOpenGenerator={() => setGeneratorOpen(true)}
+              refreshSeq={refreshSeq}
             />
           )}
         </>
@@ -235,6 +348,30 @@ export function DatasetDetailPage() {
           onSave={handleSaveMeta}
         />
       )}
+
+      <DatasetSnapshotsModal
+        datasetId={datasetId}
+        onClose={() => setSnapshotsOpen(false)}
+        onRestored={(restored) => {
+          setDataset(restored);
+          setRefreshSeq((n) => n + 1);
+        }}
+        open={snapshotsOpen}
+      />
+
+      <DatasetQaGeneratorModal
+        datasetId={datasetId}
+        onAdded={(addedCount) => {
+          pushToast(
+            t("datasets.genAddedToast", { count: addedCount }),
+            "success",
+          );
+          setActiveTab("qaPairs");
+          void loadDataset();
+        }}
+        onClose={() => setGeneratorOpen(false)}
+        open={generatorOpen}
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -10,16 +11,31 @@ import {
   deleteDatasetDocument,
   getDownloadDatasetDocumentUrl,
   listDatasetDocuments,
+  synthesizeDatasetOntologyDraft,
   uploadDatasetDocument,
 } from "@ontology-evaluation/api/client";
 import type { DatasetDocument } from "@ontology-evaluation/api/types";
-import { Download, Eye, FileText, Trash2, Upload } from "lucide-react";
+import {
+  Download,
+  Eye,
+  FileText,
+  GitCompare,
+  Network,
+  Sparkles,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { OntologyDiffModal } from "@/components/ontology/OntologyDiffModal";
+import { OntologyGraphModal } from "@/components/ontology/OntologyGraphModal";
+import { useToast } from "@/context/ToastContext";
 import { DatasetDocumentPreviewModal } from "./DatasetDocumentPreviewModal";
 import {
   extractDatasetApiError,
   formatFileSize,
   formatTimestamp,
+  isCsvDocument,
+  isOntologyInspectableDocument,
 } from "./dataset-utils";
 import { getDocumentPreviewKind } from "./document-preview";
 
@@ -27,14 +43,17 @@ const PAGE_SIZE = 50;
 
 interface DatasetDocumentsTabProps {
   datasetId: string;
+  refreshSeq?: number;
   onChanged: () => void;
 }
 
 export function DatasetDocumentsTab({
   datasetId,
+  refreshSeq = 0,
   onChanged,
 }: DatasetDocumentsTabProps) {
   const { t, i18n } = useTranslation();
+  const { pushToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [items, setItems] = useState<DatasetDocument[]>([]);
@@ -42,10 +61,14 @@ export function DatasetDocumentsTab({
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [synthesizing, setSynthesizing] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [previewDoc, setPreviewDoc] = useState<DatasetDocument | null>(null);
+
+  const [graphDoc, setGraphDoc] = useState<DatasetDocument | null>(null);
+  const [diffOpen, setDiffOpen] = useState(false);
 
   const loadDocuments = useCallback(
     async (targetOffset: number) => {
@@ -78,7 +101,16 @@ export function DatasetDocumentsTab({
 
   useEffect(() => {
     void loadDocuments(offset);
-  }, [loadDocuments, offset]);
+  }, [loadDocuments, offset, refreshSeq]);
+
+  const hasCsvDocuments = useMemo(
+    () => items.some((doc) => isCsvDocument(doc.fileName)),
+    [items],
+  );
+  const ontologyDocuments = useMemo(
+    () => items.filter((doc) => isOntologyInspectableDocument(doc.fileName)),
+    [items],
+  );
 
   const handleUploadFiles = async (files: File[]) => {
     if (files.length === 0 || uploading) {
@@ -103,6 +135,36 @@ export function DatasetDocumentsTab({
         onChanged();
         await loadDocuments(offset);
       }
+    }
+  };
+
+  const handleSynthesizeCsv = async () => {
+    if (synthesizing) return;
+    setSynthesizing(true);
+    setError(null);
+    try {
+      const res = await synthesizeDatasetOntologyDraft(datasetId, {
+        saveToDataset: true,
+      });
+      pushToast(
+        t("ontology.synthesizedToast", {
+          filename: res.fileName ?? "synthesized-ontology.ttl",
+          classes: res.classCount ?? 0,
+          relations: res.objectPropertyCount ?? 0,
+        }),
+        "success",
+      );
+      onChanged();
+      await loadDocuments(offset);
+      if (res.savedDocument) {
+        setGraphDoc(res.savedDocument);
+      }
+    } catch (err) {
+      setError(
+        extractDatasetApiError(err, t("datasets.documents.uploadError")),
+      );
+    } finally {
+      setSynthesizing(false);
     }
   };
 
@@ -156,6 +218,27 @@ export function DatasetDocumentsTab({
           {!loading ? t("datasets.documents.count", { count: total }) : ""}
         </span>
         <div className="datasets-toolbar-actions">
+          {hasCsvDocuments && (
+            <button
+              className="datasets-btn datasets-btn-secondary"
+              disabled={synthesizing}
+              onClick={() => void handleSynthesizeCsv()}
+              type="button"
+            >
+              <Sparkles aria-hidden="true" size={14} />
+              <span>{t("ontology.synthesizeCsvBtn")}</span>
+            </button>
+          )}
+          {ontologyDocuments.length > 0 && (
+            <button
+              className="datasets-btn datasets-btn-secondary"
+              onClick={() => setDiffOpen(true)}
+              type="button"
+            >
+              <GitCompare aria-hidden="true" size={14} />
+              <span>{t("ontology.diffBtn")}</span>
+            </button>
+          )}
           <input
             hidden
             multiple
@@ -263,6 +346,9 @@ export function DatasetDocumentsTab({
                 {items.map((doc) => {
                   const canPreview =
                     getDocumentPreviewKind(doc.fileName, doc.mimeType) !== null;
+                  const canInspectOntology = isOntologyInspectableDocument(
+                    doc.fileName,
+                  );
                   return (
                     <tr key={doc.id}>
                       <td>
@@ -288,6 +374,17 @@ export function DatasetDocumentsTab({
                       </td>
                       <td className="is-actions">
                         <div className="datasets-row-actions">
+                          {canInspectOntology && (
+                            <button
+                              aria-label={t("ontology.inspectGraph")}
+                              className="datasets-icon-btn"
+                              onClick={() => setGraphDoc(doc)}
+                              title={t("ontology.inspectGraph")}
+                              type="button"
+                            >
+                              <Network aria-hidden="true" size={14} />
+                            </button>
+                          )}
                           {canPreview && (
                             <button
                               aria-label={t("datasets.documents.previewAction")}
@@ -372,6 +469,21 @@ export function DatasetDocumentsTab({
           onClose={() => setPreviewDoc(null)}
         />
       )}
+
+      <OntologyGraphModal
+        datasetId={datasetId}
+        documentId={graphDoc?.id ?? null}
+        fileName={graphDoc?.fileName ?? "ontology.ttl"}
+        onClose={() => setGraphDoc(null)}
+        open={Boolean(graphDoc)}
+      />
+
+      <OntologyDiffModal
+        datasetId={datasetId}
+        documents={items}
+        onClose={() => setDiffOpen(false)}
+        open={diffOpen}
+      />
     </div>
   );
 }

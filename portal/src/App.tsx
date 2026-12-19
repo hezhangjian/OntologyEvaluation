@@ -6,6 +6,7 @@ import {
   useOverrideBreadcrumbs,
 } from "@/components/app-header/BreadcrumbContext";
 import { Sidebar } from "@/components/sidebar/Sidebar";
+import { ToastProvider } from "@/context/ToastContext";
 import { findActiveNavItem } from "@/navigation";
 import { ConnectorsPage } from "@/pages/connectors/ConnectorsPage";
 import { DataSourcesPage } from "@/pages/data-sources/DataSourcesPage";
@@ -65,9 +66,11 @@ function AppShell() {
 
 function App() {
   return (
-    <BreadcrumbProvider>
-      <AppShell />
-    </BreadcrumbProvider>
+    <ToastProvider>
+      <BreadcrumbProvider>
+        <AppShell />
+      </BreadcrumbProvider>
+    </ToastProvider>
   );
 }
 
