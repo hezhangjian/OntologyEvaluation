@@ -11,6 +11,7 @@ import { ConnectorsPage } from "@/pages/connectors/ConnectorsPage";
 import { DataSourcesPage } from "@/pages/data-sources/DataSourcesPage";
 import { DatasetDetailPage } from "@/pages/datasets/DatasetDetailPage";
 import { DatasetsPage } from "@/pages/datasets/DatasetsPage";
+import { OverviewPage } from "@/pages/overview/OverviewPage";
 import { PlatformsPage } from "@/pages/platforms/PlatformsPage";
 import { ReportsPage } from "@/pages/reports/ReportsPage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
@@ -40,7 +41,7 @@ function AppShell() {
         <AppHeader breadcrumbs={overrideBreadcrumbs ?? defaultBreadcrumbs} />
         <main className="app-content">
           <Routes>
-            <Route element={null} path="/" />
+            <Route element={<OverviewPage />} path="/" />
             <Route element={<TasksPage />} path="/tasks" />
             <Route element={<TaskDetailPage />} path="/tasks/:taskId" />
             <Route element={<Navigate replace to="/tasks" />} path="/evaluations/*" />
