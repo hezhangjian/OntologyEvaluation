@@ -1768,6 +1768,82 @@ export interface AnalyticsOverview {
   hardestQuestions?: AnalyticsHardQuestion[];
 }
 
+export type LivenessHealthStatus = typeof LivenessHealthStatus[keyof typeof LivenessHealthStatus];
+
+
+export const LivenessHealthStatus = {
+  ok: 'ok',
+} as const;
+
+export interface LivenessHealth {
+  status?: LivenessHealthStatus;
+  timestamp?: string;
+}
+
+export interface SystemHealthCounts {
+  datasets?: number;
+  datasetDocuments?: number;
+  datasetQaPairs?: number;
+  platforms?: number;
+  tasks?: number;
+  reports?: number;
+  auditEvents?: number;
+}
+
+export type SystemHealthStatus = typeof SystemHealthStatus[keyof typeof SystemHealthStatus];
+
+
+export const SystemHealthStatus = {
+  ok: 'ok',
+  degraded: 'degraded',
+} as const;
+
+export interface SystemHealth {
+  status?: SystemHealthStatus;
+  nodeVersion?: string;
+  uptimeSeconds?: number;
+  dbSizeBytes?: number;
+  counts?: SystemHealthCounts;
+  activeRunningTasks?: number;
+  llmConfigured?: boolean;
+  judgeEnabled?: boolean;
+  mockPlatformsEnabled?: boolean;
+  timestamp?: string;
+}
+
+export interface AuditEvent {
+  id?: string;
+  action?: string;
+  entityType?: string;
+  /** @nullable */
+  entityId?: string | null;
+  summary?: string;
+  createdAt?: string;
+}
+
+export interface AuditEventPage {
+  items?: AuditEvent[];
+  total?: number;
+  limit?: number;
+  offset?: number;
+}
+
+export interface WorkspaceBackup {
+  format: string;
+  exportedAt?: string;
+  datasets?: DatasetBundle[];
+  platforms?: CreatePlatformReq[];
+  reports?: Report[];
+}
+
+export interface WorkspaceRestoreResult {
+  datasetsImported?: number;
+  platformsImported?: number;
+  platformsSkipped?: number;
+  reportsImported?: number;
+  warnings?: string[];
+}
+
 /**
  * Invalid request.
  */
@@ -1930,4 +2006,16 @@ export type ImportReportsBody = {
 
 export type ExportReportParams = {
   format?: ReportExportFormat;
+};
+
+export type ListAuditEventsParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** @minimum 0 */
+  offset?: OffsetParameter;
+  /** @maxLength 32 */
+  entityType?: string;
 };

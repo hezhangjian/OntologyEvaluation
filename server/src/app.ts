@@ -14,6 +14,10 @@ import { registerOntologyRoutes } from './ontology/routes.js';
 import { registerPlatformRoutes } from './platforms/routes.js';
 import { registerReportRoutes } from './reports/routes.js';
 import { registerSettingsRoutes } from './settings/routes.js';
+import {
+  installHttpAuditHook,
+  registerSystemRoutes,
+} from './system/routes.js';
 import type { ConnectorLifecycleOverrides } from './tasks/executor.js';
 import { registerTaskRoutes } from './tasks/routes.js';
 
@@ -37,7 +41,9 @@ export async function buildApp(
   });
 
   app.decorate('db', db);
+  app.decorate('dbPath', dbPath);
   app.decorate('storageDir', storage.storageDir);
+  installHttpAuditHook(app);
   app.addHook('onClose', async () => {
     db.$client.close();
     storage.cleanup();
@@ -63,6 +69,7 @@ export async function buildApp(
   await app.register(registerTaskRoutes, {
     connectorLifecycles: options.connectorLifecycles,
   });
+  await app.register(registerSystemRoutes);
   if (process.env.OE_ENABLE_MOCK_PLATFORMS !== 'false') {
     await app.register(registerMockConnectorRoutes);
   }

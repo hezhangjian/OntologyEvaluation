@@ -11,6 +11,7 @@ export type AppDatabase = NodeSQLiteDatabase & {
 declare module 'fastify' {
   interface FastifyInstance {
     db: AppDatabase;
+    dbPath: string;
     storageDir: string;
   }
 }
