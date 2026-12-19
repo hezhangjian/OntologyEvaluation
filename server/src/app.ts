@@ -10,6 +10,7 @@ import { registerDataSourceRoutes } from './data-sources/routes.js';
 import { registerDatasetRoutes } from './datasets/routes.js';
 import { MAX_DOCUMENT_SIZE_BYTES } from './datasets/storage.js';
 import { openDatabase, openStorage, resolveDatabasePath } from './db/index.js';
+import { registerMcpRoutes } from './mcp/routes.js';
 import { registerOntologyRoutes } from './ontology/routes.js';
 import { registerPlatformRoutes } from './platforms/routes.js';
 import { registerReportRoutes } from './reports/routes.js';
@@ -70,6 +71,7 @@ export async function buildApp(
     connectorLifecycles: options.connectorLifecycles,
   });
   await app.register(registerSystemRoutes);
+  await app.register(registerMcpRoutes);
   if (process.env.OE_ENABLE_MOCK_PLATFORMS !== 'false') {
     await app.register(registerMockConnectorRoutes);
   }
