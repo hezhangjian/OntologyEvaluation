@@ -14,7 +14,21 @@ export class ConnectorNotImplementedError extends Error {
   }
 }
 
-export interface ConnectorDefinition {
+export interface ConnectorTaskContext {
+  readonly taskId: string;
+  readonly datasetId: string;
+  readonly platformId: string;
+  readonly config: unknown;
+  readonly signal: AbortSignal;
+  readonly reportProgress: (detail: string) => void;
+}
+
+export interface ConnectorLifecycle {
+  prepareData?: (ctx: ConnectorTaskContext) => Promise<void>;
+  buildOntology?: (ctx: ConnectorTaskContext) => Promise<unknown>;
+}
+
+export interface ConnectorDefinition extends ConnectorLifecycle {
   readonly id: ConnectorId;
   readonly name: string;
   readonly description: string;

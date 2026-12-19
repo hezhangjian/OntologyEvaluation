@@ -16,6 +16,8 @@ tags:
     description: Ontology platforms.
   - name: Report
     description: Evaluation reports.
+  - name: Task
+    description: End-to-end ontology evaluation tasks.
   - name: Setting
     description: System settings.
 
@@ -783,6 +785,146 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/tasks:
+    get:
+      tags:
+        - Task
+      operationId: listTasks
+      summary: List Tasks
+      description: Lists Tasks with pagination.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated Tasks.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+    post:
+      tags:
+        - Task
+      operationId: createTask
+      summary: Create a Task
+      description: Creates a Task.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaskReq"
+      responses:
+        "201":
+          description: Created Task.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/tasks/{taskId}:
+    parameters:
+      - $ref: "#/components/parameters/TaskId"
+    get:
+      tags:
+        - Task
+      operationId: getTask
+      summary: Get a Task
+      description: Gets a Task.
+      responses:
+        "200":
+          description: Task.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags:
+        - Task
+      operationId: updateTask
+      summary: Update a Task
+      description: Updates a Task.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTaskReq"
+      responses:
+        "200":
+          description: Updated Task.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags:
+        - Task
+      operationId: deleteTask
+      summary: Delete a Task
+      description: Deletes a Task.
+      responses:
+        "204":
+          description: Deleted Task.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/tasks/{taskId}/start:
+    parameters:
+      - $ref: "#/components/parameters/TaskId"
+    post:
+      tags:
+        - Task
+      operationId: startTask
+      summary: Start a Task
+      description: Starts an end-to-end Task through the bound platform connector.
+      responses:
+        "200":
+          description: Started Task.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/tasks/{taskId}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/TaskId"
+    post:
+      tags:
+        - Task
+      operationId: cancelTask
+      summary: Cancel a Task
+      description: Cancels a running Task.
+      responses:
+        "200":
+          description: Cancelled Task.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/settings/llm:
     get:
       tags:
@@ -912,6 +1054,13 @@ components:
         maxLength: 32
     ReportId:
       name: reportId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
+    TaskId:
+      name: taskId
       in: path
       required: true
       schema:
@@ -1811,6 +1960,149 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Report"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    TaskStatus:
+      type: string
+      enum:
+        - pending
+        - running
+        - completed
+        - failed
+
+    TaskStageKey:
+      type: string
+      enum:
+        - prepare
+        - modeling
+        - evaluate
+
+    TaskStageStatus:
+      type: string
+      enum:
+        - pending
+        - running
+        - completed
+        - failed
+
+    TaskStage:
+      type: object
+      properties:
+        key:
+          $ref: "#/components/schemas/TaskStageKey"
+        status:
+          $ref: "#/components/schemas/TaskStageStatus"
+        detail:
+          type: string
+        startedAt:
+          type: string
+        finishedAt:
+          type: string
+        durationMs:
+          type: integer
+
+    Task:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        datasetId:
+          type: string
+        datasetName:
+          type: string
+        documentCount:
+          type: integer
+        tableCount:
+          type: integer
+        platformId:
+          type: string
+        platformName:
+          type: string
+        connectorId:
+          $ref: "#/components/schemas/ConnectorId"
+        status:
+          $ref: "#/components/schemas/TaskStatus"
+        currentStage:
+          $ref: "#/components/schemas/TaskStageKey"
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskStage"
+        reportId:
+          type: string
+        errorMessage:
+          type: string
+        startedAt:
+          type: string
+        finishedAt:
+          type: string
+        durationMs:
+          type: integer
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    CreateTaskReq:
+      type: object
+      required:
+        - name
+        - datasetId
+        - platformId
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+        description:
+          type: string
+          maxLength: 1024
+        datasetId:
+          type: string
+          minLength: 1
+          maxLength: 32
+        platformId:
+          type: string
+          minLength: 1
+          maxLength: 32
+        autoStart:
+          type: boolean
+
+    UpdateTaskReq:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+        description:
+          type: string
+          maxLength: 1024
+        datasetId:
+          type: string
+          minLength: 1
+          maxLength: 32
+        platformId:
+          type: string
+          minLength: 1
+          maxLength: 32
+
+    TaskPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Task"
         total:
           type: integer
         limit:

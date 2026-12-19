@@ -12,12 +12,15 @@ import { openDatabase, openStorage, resolveDatabasePath } from './db/index.js';
 import { registerPlatformRoutes } from './platforms/routes.js';
 import { registerReportRoutes } from './reports/routes.js';
 import { registerSettingsRoutes } from './settings/routes.js';
+import type { ConnectorLifecycleOverrides } from './tasks/executor.js';
+import { registerTaskRoutes } from './tasks/routes.js';
 
 export interface BuildAppOptions {
   dbPath?: string;
   storageDir?: string;
   logger?: FastifyServerOptions['logger'];
   dataSourceInspector?: DataSourceInspector;
+  connectorLifecycles?: ConnectorLifecycleOverrides;
 }
 
 export async function buildApp(
@@ -54,6 +57,9 @@ export async function buildApp(
   await app.register(registerPlatformRoutes);
   await app.register(registerDatasetRoutes);
   await app.register(registerReportRoutes);
+  await app.register(registerTaskRoutes, {
+    connectorLifecycles: options.connectorLifecycles,
+  });
 
   return app;
 }
