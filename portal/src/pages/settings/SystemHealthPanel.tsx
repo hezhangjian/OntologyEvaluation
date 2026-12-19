@@ -216,10 +216,7 @@ export function SystemHealthPanel() {
                   {health.activeRunningTasks ?? 0}
                 </span>
                 <span className="oe-stat-sub">
-                  {t("settings.system.mockAdapters")}:{" "}
-                  {health.mockPlatformsEnabled
-                    ? t("settings.system.enabled")
-                    : t("settings.system.disabled")}
+                  {t("nav.tasks")}: {health.counts?.tasks ?? 0}
                 </span>
               </div>
             </div>

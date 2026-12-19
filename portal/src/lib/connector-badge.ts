@@ -1,8 +1,4 @@
-import type {
-  ConnectorId,
-  HttpConnectorProtocol,
-  Platform,
-} from "@ontology-evaluation/api/types";
+import type { ConnectorId, Platform } from "@ontology-evaluation/api/types";
 
 export function hasBoundConnector(
   connectorId?: ConnectorId | null,
@@ -12,7 +8,6 @@ export function hasBoundConnector(
 
 export function formatConnectorLabel(
   connectorId?: ConnectorId | null,
-  httpProtocol?: HttpConnectorProtocol | null,
   manualFallback = "Manual",
 ): string {
   switch (connectorId) {
@@ -22,8 +17,6 @@ export function formatConnectorLabel(
       return "DataArts";
     case "semantica":
       return "Semantica";
-    case "http":
-      return httpProtocol ? `HTTP (${httpProtocol})` : "HTTP";
     default:
       return manualFallback;
   }
@@ -36,11 +29,9 @@ export function resolvePlatformEndpointSummary(
     | "autoOntologyConfig"
     | "dataArtsConfig"
     | "semanticaConfig"
-    | "httpConfig"
   >,
 ): string {
   return (
-    platform.httpConfig?.baseUrl ||
     platform.autoOntologyConfig?.baseUrl ||
     platform.semanticaConfig?.baseUrl ||
     platform.dataArtsConfig?.endpoint ||

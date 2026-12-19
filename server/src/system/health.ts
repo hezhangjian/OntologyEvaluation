@@ -70,9 +70,6 @@ export function getSystemHealth(
   const storedLlm = readStoredLlmSettings(db);
   const llmConfigured = isLlmConfiguredForJudge(storedLlm);
   const judgeSettings = readJudgeSettings(db);
-  const mockPlatformsEnabled =
-    process.env.OE_ENABLE_MOCK_PLATFORMS !== 'false' &&
-    process.env.OE_ENABLE_MOCK_PLATFORMS !== '0';
 
   return {
     status: 'ok',
@@ -91,7 +88,6 @@ export function getSystemHealth(
     activeRunningTasks,
     llmConfigured,
     judgeEnabled: Boolean(judgeSettings.enabled && llmConfigured),
-    mockPlatformsEnabled,
     timestamp: nowIso(),
   };
 }

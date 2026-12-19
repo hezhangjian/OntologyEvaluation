@@ -1,6 +1,5 @@
 import {
   ConnectorId,
-  HttpConnectorProtocol,
   type ClonePlatformReq,
   type CreatePlatformReq,
   type PlatformConnectionResult,
@@ -77,33 +76,6 @@ const updateDataArtsConfigSchema = {
   properties: dataArtsConfigFields,
 } as const;
 
-const httpConfigFields = {
-  protocol: { type: 'string', enum: Object.values(HttpConnectorProtocol) },
-  ...baseUrlAndApiKeyFields,
-  timeoutSeconds: { type: 'integer', minimum: 5, maximum: 1800 },
-  maxRetries: { type: 'integer', minimum: 0, maximum: 5 },
-  customHeaders: {
-    type: 'object',
-    additionalProperties: { type: 'string' },
-  },
-} as const;
-
-const createHttpConfigSchema = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['baseUrl'],
-  properties: httpConfigFields,
-} as const;
-
-const updateHttpConfigSchema = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    ...httpConfigFields,
-    clearApiKey: { type: 'boolean' },
-  },
-} as const;
-
 const createPlatformBodySchema = {
   type: 'object',
   additionalProperties: false,
@@ -114,7 +86,6 @@ const createPlatformBodySchema = {
     autoOntologyConfig: createUrlApiKeyConfigSchema,
     dataArtsConfig: createDataArtsConfigSchema,
     semanticaConfig: createUrlApiKeyConfigSchema,
-    httpConfig: createHttpConfigSchema,
   },
 } as const;
 
@@ -128,7 +99,6 @@ const updatePlatformBodySchema = {
     autoOntologyConfig: updateUrlApiKeyConfigSchema,
     dataArtsConfig: updateDataArtsConfigSchema,
     semanticaConfig: updateUrlApiKeyConfigSchema,
-    httpConfig: updateHttpConfigSchema,
   },
 } as const;
 
@@ -142,7 +112,6 @@ const probePlatformBodySchema = {
     autoOntologyConfig: createUrlApiKeyConfigSchema,
     dataArtsConfig: createDataArtsConfigSchema,
     semanticaConfig: createUrlApiKeyConfigSchema,
-    httpConfig: createHttpConfigSchema,
   },
 } as const;
 

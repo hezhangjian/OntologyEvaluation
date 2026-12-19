@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 import {
   configureApiClient,
   createDataset,
-  createPlatform,
   createReport,
   getDataset,
   getJudgeSettings,
@@ -18,12 +17,11 @@ import {
   importDatasetQaPairs,
   regradeReport,
   testJudgeSettings,
-  testPlatformConnection,
   updateJudgeSettings,
   updateLlmSettings,
   uploadDatasetDocument,
 } from '@ontology-evaluation/api/client';
-import { ConnectorId, LlmProvider } from '@ontology-evaluation/api/types';
+import { LlmProvider } from '@ontology-evaluation/api/types';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../app.js';
 
@@ -91,21 +89,6 @@ describe('OntologyEvaluation full-lifecycle E2E across datasets, connectors, MCP
     const refreshed = await getDataset(datasetId);
     assert.equal(refreshed.documentCount, 2);
     assert.equal(refreshed.qaPairCount, 4);
-  });
-
-  it('probes built-in HTTP mock connectors via platform connection tests', async () => {
-    const plat = await createPlatform({
-      name: 'demo-http-sync',
-      connectorId: ConnectorId.http,
-      httpConfig: {
-        protocol: 'sync',
-        baseUrl: `${serverUrl}/mock/http-sync`,
-      },
-    });
-    assert.ok(plat.id);
-
-    const conn = await testPlatformConnection(plat.id);
-    assert.equal(conn.ok, true);
   });
 
   it('runs Streamable HTTP MCP (/mcp) and Stdio MCP subprocess (pnpm --silent mcp -> write_report)', async () => {

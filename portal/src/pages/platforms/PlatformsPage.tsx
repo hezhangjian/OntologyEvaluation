@@ -18,7 +18,6 @@ import {
 } from "@ontology-evaluation/api/client";
 import {
   ConnectorId,
-  HttpConnectorProtocol,
   type Connector,
   type Platform,
   type PlatformConnectionResult,
@@ -26,11 +25,6 @@ import {
 import { Activity, Copy, Pencil, Plus, Server, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Select, type SelectOption } from "@/components/select/Select";
-import {
-  HttpConnectorConfigFields,
-  type CustomHeaderEntry,
-  type HttpConnectorFormValue,
-} from "./HttpConnectorConfigFields";
 import {
   UrlApiKeyConfigFields,
   type UrlApiKeyFormValue,
@@ -54,7 +48,6 @@ interface PlatformDraft {
   autoOntology: UrlApiKeyFormValue;
   dataArts: DataArtsFormValue;
   semantica: UrlApiKeyFormValue;
-  http: HttpConnectorFormValue;
 }
 
 const DEFAULT_URL_API_KEY_FORM: UrlApiKeyFormValue = {
@@ -71,19 +64,10 @@ const DEFAULT_DATAARTS_FORM: DataArtsFormValue = {
   workspaceId: "",
 };
 
-const DEFAULT_HTTP_FORM: HttpConnectorFormValue = {
-  ...DEFAULT_URL_API_KEY_FORM,
-  protocol: HttpConnectorProtocol.staged,
-  timeoutSeconds: "60",
-  maxRetries: "2",
-  customHeaders: [],
-};
-
 const FALLBACK_CONNECTORS: readonly { id: ConnectorId; name: string }[] = [
   { id: ConnectorId.autoontology, name: "AutoOntology" },
   { id: ConnectorId.dataarts, name: "DataArts" },
   { id: ConnectorId.semantica, name: "Semantica" },
-  { id: ConnectorId.http, name: "HTTP Protocol" },
 ];
 
 function isValidHttpUrl(value: string): boolean {
@@ -116,25 +100,9 @@ function resolvePrimaryAddress(platform: Platform): string {
       return platform.dataArtsConfig?.endpoint ?? "";
     case ConnectorId.semantica:
       return platform.semanticaConfig?.baseUrl ?? "";
-    case ConnectorId.http:
-      return platform.httpConfig?.baseUrl ?? "";
     default:
       return "";
   }
-}
-
-function buildCustomHeadersRecord(
-  entries: readonly CustomHeaderEntry[],
-): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const entry of entries) {
-    const k = entry.key.trim();
-    const v = entry.value.trim();
-    if (k && v) {
-      out[k] = v;
-    }
-  }
-  return out;
 }
 
 export function PlatformsPage() {
@@ -222,7 +190,6 @@ export function PlatformsPage() {
       autoOntology: { ...DEFAULT_URL_API_KEY_FORM },
       dataArts: { ...DEFAULT_DATAARTS_FORM },
       semantica: { ...DEFAULT_URL_API_KEY_FORM },
-      http: { ...DEFAULT_HTTP_FORM },
     });
   };
 
@@ -256,19 +223,6 @@ export function PlatformsPage() {
         apiKeyConfigured: Boolean(platform.semanticaConfig?.apiKeyConfigured),
         apiKeyMasked: platform.semanticaConfig?.apiKeyMasked ?? "",
         clearApiKey: false,
-      },
-      http: {
-        protocol: platform.httpConfig?.protocol ?? HttpConnectorProtocol.sync,
-        baseUrl: platform.httpConfig?.baseUrl ?? "",
-        apiKey: "",
-        apiKeyConfigured: Boolean(platform.httpConfig?.apiKeyConfigured),
-        apiKeyMasked: platform.httpConfig?.apiKeyMasked ?? "",
-        clearApiKey: false,
-        timeoutSeconds: String(platform.httpConfig?.timeoutSeconds ?? 60),
-        maxRetries: String(platform.httpConfig?.maxRetries ?? 2),
-        customHeaders: Object.entries(
-          platform.httpConfig?.customHeaders ?? {},
-        ).map(([key, value]) => ({ key, value })),
       },
     });
   };
@@ -317,20 +271,6 @@ export function PlatformsPage() {
           semanticaConfig: {
             baseUrl: draft.semantica.baseUrl.trim(),
             apiKey: draft.semantica.apiKey.trim() || undefined,
-          },
-        });
-        setProbeResult(res);
-      } else {
-        const res = await probePlatformConnection({
-          platformId: draft.id,
-          connectorId: ConnectorId.http,
-          httpConfig: {
-            protocol: draft.http.protocol,
-            baseUrl: draft.http.baseUrl.trim(),
-            apiKey: draft.http.apiKey.trim() || undefined,
-            timeoutSeconds: Number(draft.http.timeoutSeconds) || 60,
-            maxRetries: Number(draft.http.maxRetries) || 2,
-            customHeaders: buildCustomHeadersRecord(draft.http.customHeaders),
           },
         });
         setProbeResult(res);
@@ -517,69 +457,6 @@ export function PlatformsPage() {
       }
       return;
     }
-
-    const baseUrl = draft.http.baseUrl.trim();
-    const apiKey = draft.http.apiKey.trim();
-    if (!isValidHttpUrl(baseUrl)) {
-      setFormError(t("platforms.baseUrlInvalid"));
-      return;
-    }
-    const timeoutSeconds = Number(draft.http.timeoutSeconds);
-    if (
-      !Number.isInteger(timeoutSeconds) ||
-      timeoutSeconds < 5 ||
-      timeoutSeconds > 1800
-    ) {
-      setFormError(t("platforms.timeoutSecondsInvalid"));
-      return;
-    }
-    const maxRetries = Number(draft.http.maxRetries);
-    if (!Number.isInteger(maxRetries) || maxRetries < 0 || maxRetries > 5) {
-      setFormError(t("platforms.maxRetriesInvalid"));
-      return;
-    }
-    const customHeaders = buildCustomHeadersRecord(draft.http.customHeaders);
-
-    setSaving(true);
-    setFormError(null);
-    try {
-      if (draft.id) {
-        await updatePlatform(draft.id, {
-          name,
-          description,
-          connectorId: ConnectorId.http,
-          httpConfig: {
-            protocol: draft.http.protocol,
-            baseUrl,
-            apiKey: draft.http.clearApiKey ? undefined : apiKey || undefined,
-            clearApiKey: draft.http.clearApiKey || undefined,
-            timeoutSeconds,
-            maxRetries,
-            customHeaders,
-          },
-        });
-      } else {
-        await createPlatform({
-          name,
-          description,
-          connectorId: ConnectorId.http,
-          httpConfig: {
-            protocol: draft.http.protocol,
-            baseUrl,
-            apiKey: apiKey || undefined,
-            timeoutSeconds,
-            maxRetries,
-            customHeaders,
-          },
-        });
-      }
-      setDraft(null);
-      await loadData();
-    } catch (err) {
-      setFormError(extractErrorMessage(err, t("platforms.saveError")));
-    } finally {
-      setSaving(false);
-    }
   };
 
   const handleTestSaved = async (platform: Platform) => {
@@ -680,13 +557,8 @@ export function PlatformsPage() {
               ? (connectorNameById.get(platform.connectorId) ??
                 platform.connectorId)
               : "";
-            const protocolTag =
-              platform.connectorId === ConnectorId.http &&
-              platform.httpConfig?.protocol
-                ? platform.httpConfig.protocol
-                : "";
             const primaryAddress = resolvePrimaryAddress(platform);
-            const subtitle = [connectorTitle, protocolTag, primaryAddress]
+            const subtitle = [connectorTitle, primaryAddress]
               .filter(Boolean)
               .join(" · ");
             const testInfo = platform.id ? cardTestMap[platform.id] : undefined;
@@ -980,14 +852,6 @@ export function PlatformsPage() {
                           setDraft({ ...draft, semantica })
                         }
                         value={draft.semantica}
-                      />
-                    )}
-
-                    {draft.connectorId === ConnectorId.http && (
-                      <HttpConnectorConfigFields
-                        disabled={saving}
-                        onChange={(http) => setDraft({ ...draft, http })}
-                        value={draft.http}
                       />
                     )}
                   </div>

@@ -118,7 +118,7 @@ describe('MCP Server full protocol (tools, resources, prompts, batch, errors)', 
         result: { structuredContent: { items: Array<{ id: string }> } };
       }
     ).result.structuredContent;
-    assert.ok(connectors.items.some((c) => c.id === 'http'));
+    assert.ok(connectors.items.some((c) => c.id === 'autoontology'));
     assert.ok(connectors.items.some((c) => c.id === 'dataarts'));
 
     // 2. Seed sample dataset via MCP

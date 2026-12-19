@@ -9,7 +9,7 @@ import {
 
 describe("connector-badge", () => {
   it("detects bound connectors and formats connector labels", () => {
-    assert.equal(hasBoundConnector("http"), true);
+    assert.equal(hasBoundConnector("autoontology"), true);
     assert.equal(hasBoundConnector("dataarts"), true);
     assert.equal(hasBoundConnector(null), false);
     assert.equal(hasBoundConnector(undefined), false);
@@ -17,16 +17,14 @@ describe("connector-badge", () => {
     assert.equal(formatConnectorLabel("autoontology"), "AutoOntology");
     assert.equal(formatConnectorLabel("dataarts"), "DataArts");
     assert.equal(formatConnectorLabel("semantica"), "Semantica");
-    assert.equal(formatConnectorLabel("http", "staged"), "HTTP (staged)");
-    assert.equal(formatConnectorLabel("http"), "HTTP");
-    assert.equal(formatConnectorLabel(null, null, "External"), "External");
+    assert.equal(formatConnectorLabel(null, "External"), "External");
   });
 
   it("extracts endpoint summary across connector configurations", () => {
     assert.equal(
       resolvePlatformEndpointSummary({
-        connectorId: "http",
-        httpConfig: { baseUrl: "http://127.0.0.1:8080" },
+        connectorId: "autoontology",
+        autoOntologyConfig: { baseUrl: "http://127.0.0.1:8080" },
       }),
       "http://127.0.0.1:8080",
     );

@@ -30,7 +30,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         },
         connectorId: {
           type: 'string',
-          enum: ['autoontology', 'dataarts', 'semantica', 'http'],
+          enum: ['autoontology', 'dataarts', 'semantica'],
           description:
             'Optional built-in connector identifier associated with the evaluated platform.',
         },
@@ -309,7 +309,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'list_connectors',
     description:
-      'Lists built-in platform Connectors (autoontology, dataarts, semantica, http) available for binding and automated evaluation.',
+      'Lists built-in platform Connectors (autoontology, dataarts, semantica) available for binding and automated evaluation.',
     inputSchema: {
       type: 'object',
       properties: {

@@ -1,7 +1,6 @@
 import type {
   ConnectorId,
   CreatePlatformReq,
-  HttpConnectorProtocol,
   Platform,
   ProbePlatformConnectionReq,
   UpdatePlatformReq,
@@ -34,20 +33,10 @@ export interface StoredSemanticaConfig {
   apiKey: string;
 }
 
-export interface StoredHttpConfig {
-  protocol: HttpConnectorProtocol;
-  baseUrl: string;
-  apiKey: string;
-  timeoutSeconds: number;
-  maxRetries: number;
-  customHeaders: Record<string, string>;
-}
-
 export type StoredConnectorConfig =
   | StoredAutoOntologyConfig
   | StoredDataArtsConfig
-  | StoredSemanticaConfig
-  | StoredHttpConfig;
+  | StoredSemanticaConfig;
 
 export type PlatformConnectorBinding =
   | {
@@ -65,10 +54,6 @@ export type PlatformConnectorBinding =
   | {
       connectorId: 'semantica';
       config: StoredSemanticaConfig;
-    }
-  | {
-      connectorId: 'http';
-      config: StoredHttpConfig;
     };
 
 export type StoredPlatform = {
@@ -78,22 +63,6 @@ export type StoredPlatform = {
   createdAt: string;
   updatedAt: string;
 } & PlatformConnectorBinding;
-
-const VALID_HTTP_PROTOCOLS = new Set<HttpConnectorProtocol>([
-  'sync',
-  'staged',
-  'async',
-]);
-
-const FORBIDDEN_CUSTOM_HEADERS = new Set([
-  'host',
-  'content-length',
-  'transfer-encoding',
-  'connection',
-  'authorization',
-  'content-type',
-  'cookie',
-]);
 
 function maskSecret(value: string): string {
   const trimmed = value.trim();
@@ -133,95 +102,6 @@ function requireNonEmpty(raw: string | undefined, fieldName: string): string {
   return trimmed;
 }
 
-function normalizeHttpProtocol(
-  raw: HttpConnectorProtocol | undefined,
-  fallback: HttpConnectorProtocol = 'sync',
-): HttpConnectorProtocol {
-  if (raw === undefined) {
-    return fallback;
-  }
-  if (!VALID_HTTP_PROTOCOLS.has(raw)) {
-    throw new PlatformConfigValidationError(
-      `Unsupported httpConfig.protocol '${String(raw)}'.`,
-    );
-  }
-  return raw;
-}
-
-function normalizeTimeoutSeconds(
-  raw: number | undefined,
-  fallback = 60,
-): number {
-  if (raw === undefined) {
-    return fallback;
-  }
-  if (!Number.isFinite(raw) || raw < 5 || raw > 1800) {
-    throw new PlatformConfigValidationError(
-      'httpConfig.timeoutSeconds must be between 5 and 1800.',
-    );
-  }
-  return Math.round(raw);
-}
-
-function normalizeMaxRetries(raw: number | undefined, fallback = 2): number {
-  if (raw === undefined) {
-    return fallback;
-  }
-  if (!Number.isFinite(raw) || raw < 0 || raw > 5) {
-    throw new PlatformConfigValidationError(
-      'httpConfig.maxRetries must be between 0 and 5.',
-    );
-  }
-  return Math.round(raw);
-}
-
-function normalizeCustomHeaders(
-  raw: Record<string, string> | undefined,
-  fallback: Record<string, string> = {},
-): Record<string, string> {
-  if (raw === undefined) {
-    return { ...fallback };
-  }
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new PlatformConfigValidationError(
-      'httpConfig.customHeaders must be a key-value string object.',
-    );
-  }
-  const entries = Object.entries(raw);
-  if (entries.length > 10) {
-    throw new PlatformConfigValidationError(
-      'httpConfig.customHeaders supports at most 10 headers.',
-    );
-  }
-  const out: Record<string, string> = {};
-  for (const [rawKey, rawVal] of entries) {
-    const key = rawKey.trim();
-    if (!key) {
-      continue;
-    }
-    if (!/^[A-Za-z0-9-]+$/.test(key) || key.length > 64) {
-      throw new PlatformConfigValidationError(
-        `Invalid custom header name '${key}'.`,
-      );
-    }
-    if (FORBIDDEN_CUSTOM_HEADERS.has(key.toLowerCase())) {
-      throw new PlatformConfigValidationError(
-        `Custom header '${key}' is reserved and cannot be overridden.`,
-      );
-    }
-    const val = String(rawVal ?? '').trim();
-    if (/[\r\n]/.test(val) || val.length > 256) {
-      throw new PlatformConfigValidationError(
-        `Invalid value for custom header '${key}'.`,
-      );
-    }
-    if (val) {
-      out[key] = val;
-    }
-  }
-  return out;
-}
-
 function resolveUpdatedSecret(
   currentSecret: string,
   incomingSecret?: string,
@@ -242,15 +122,13 @@ function hasAnyOtherConfig(
     autoOntologyConfig?: unknown;
     dataArtsConfig?: unknown;
     semanticaConfig?: unknown;
-    httpConfig?: unknown;
   },
-  allowedKey?: 'autoOntologyConfig' | 'dataArtsConfig' | 'semanticaConfig' | 'httpConfig',
+  allowedKey?: 'autoOntologyConfig' | 'dataArtsConfig' | 'semanticaConfig',
 ): boolean {
   const keys = [
     'autoOntologyConfig',
     'dataArtsConfig',
     'semanticaConfig',
-    'httpConfig',
   ] as const;
   return keys.some((key) => key !== allowedKey && Boolean(req[key]));
 }
@@ -290,24 +168,6 @@ export function resolveStoredConnectorBinding(
         connectorId: 'semantica',
         config: config as StoredSemanticaConfig,
       };
-    case 'http': {
-      const raw = config as Partial<StoredHttpConfig>;
-      return {
-        connectorId: 'http',
-        config: {
-          protocol: normalizeHttpProtocol(raw.protocol, 'sync'),
-          baseUrl: raw.baseUrl ?? '',
-          apiKey: raw.apiKey ?? '',
-          timeoutSeconds:
-            typeof raw.timeoutSeconds === 'number' ? raw.timeoutSeconds : 60,
-          maxRetries: typeof raw.maxRetries === 'number' ? raw.maxRetries : 2,
-          customHeaders:
-            raw.customHeaders && typeof raw.customHeaders === 'object'
-              ? raw.customHeaders
-              : {},
-        },
-      };
-    }
   }
 }
 
@@ -392,34 +252,6 @@ export function buildCreatedConnectorBinding(
             'semanticaConfig.baseUrl',
           ),
           apiKey: (req.semanticaConfig.apiKey ?? '').trim(),
-        },
-      };
-    }
-
-    case 'http': {
-      if (hasAnyOtherConfig(req, 'httpConfig')) {
-        throw new PlatformConfigValidationError(
-          'Only httpConfig is allowed when connectorId is http.',
-        );
-      }
-      if (!req.httpConfig) {
-        throw new PlatformConfigValidationError('httpConfig is required.');
-      }
-      return {
-        connectorId: 'http',
-        config: {
-          protocol: normalizeHttpProtocol(req.httpConfig.protocol, 'sync'),
-          baseUrl: requireSafeHttpUrl(
-            req.httpConfig.baseUrl,
-            'httpConfig.baseUrl',
-          ),
-          apiKey: (req.httpConfig.apiKey ?? '').trim(),
-          timeoutSeconds: normalizeTimeoutSeconds(
-            req.httpConfig.timeoutSeconds,
-            60,
-          ),
-          maxRetries: normalizeMaxRetries(req.httpConfig.maxRetries, 2),
-          customHeaders: normalizeCustomHeaders(req.httpConfig.customHeaders),
         },
       };
     }
@@ -538,47 +370,6 @@ export function buildUpdatedConnectorBinding(
         },
       };
     }
-
-    case 'http': {
-      if (hasAnyOtherConfig(req, 'httpConfig')) {
-        throw new PlatformConfigValidationError(
-          'Only httpConfig is allowed for an http platform.',
-        );
-      }
-      const existing =
-        current.connectorId === 'http' ? current.config : undefined;
-      const patch = req.httpConfig;
-      return {
-        connectorId: 'http',
-        config: {
-          protocol: normalizeHttpProtocol(
-            patch?.protocol,
-            existing?.protocol ?? 'sync',
-          ),
-          baseUrl:
-            patch?.baseUrl !== undefined || !existing
-              ? requireSafeHttpUrl(patch?.baseUrl, 'httpConfig.baseUrl')
-              : existing.baseUrl,
-          apiKey: resolveUpdatedSecret(
-            existing?.apiKey ?? '',
-            patch?.apiKey,
-            patch?.clearApiKey,
-          ),
-          timeoutSeconds: normalizeTimeoutSeconds(
-            patch?.timeoutSeconds,
-            existing?.timeoutSeconds ?? 60,
-          ),
-          maxRetries: normalizeMaxRetries(
-            patch?.maxRetries,
-            existing?.maxRetries ?? 2,
-          ),
-          customHeaders: normalizeCustomHeaders(
-            patch?.customHeaders,
-            existing?.customHeaders ?? {},
-          ),
-        },
-      };
-    }
   }
 }
 
@@ -592,7 +383,6 @@ export function buildProbeConnectorBinding(
     autoOntologyConfig: req.autoOntologyConfig,
     dataArtsConfig: req.dataArtsConfig,
     semanticaConfig: req.semanticaConfig,
-    httpConfig: req.httpConfig,
   });
 
   if (created.connectorId === null) {
@@ -617,17 +407,6 @@ export function buildProbeConnectorBinding(
       isSameHttpOrigin(created.config.baseUrl, existing.config.baseUrl)
     ) {
       created.config.apiKey = existing.config.apiKey;
-    } else if (
-      created.connectorId === 'http' &&
-      existing.connectorId === 'http' &&
-      isSameHttpOrigin(created.config.baseUrl, existing.config.baseUrl)
-    ) {
-      if (!created.config.apiKey) {
-        created.config.apiKey = existing.config.apiKey;
-      }
-      if (Object.keys(created.config.customHeaders).length === 0) {
-        created.config.customHeaders = { ...existing.config.customHeaders };
-      }
     }
   }
 
@@ -641,7 +420,6 @@ export function resolvePlatformPrimaryAddress(
     | 'autoOntologyConfig'
     | 'dataArtsConfig'
     | 'semanticaConfig'
-    | 'httpConfig'
   >,
 ): string {
   switch (platform.connectorId) {
@@ -651,8 +429,6 @@ export function resolvePlatformPrimaryAddress(
       return platform.dataArtsConfig?.endpoint ?? '';
     case 'semantica':
       return platform.semanticaConfig?.baseUrl ?? '';
-    case 'http':
-      return platform.httpConfig?.baseUrl ?? '';
     default:
       return '';
   }
@@ -707,23 +483,6 @@ export function toPublicPlatform(
           baseUrl: platform.config.baseUrl,
           apiKeyConfigured: platform.config.apiKey.length > 0,
           apiKeyMasked: maskSecret(platform.config.apiKey),
-        },
-      };
-
-    case 'http':
-      return {
-        id: platform.id,
-        name: platform.name,
-        description: platform.description,
-        connectorId: 'http',
-        httpConfig: {
-          protocol: platform.config.protocol,
-          baseUrl: platform.config.baseUrl,
-          apiKeyConfigured: platform.config.apiKey.length > 0,
-          apiKeyMasked: maskSecret(platform.config.apiKey),
-          timeoutSeconds: platform.config.timeoutSeconds,
-          maxRetries: platform.config.maxRetries,
-          customHeaders: { ...platform.config.customHeaders },
         },
       };
   }

@@ -9,7 +9,6 @@ export const ConnectorId = {
   autoontology: 'autoontology',
   dataarts: 'dataarts',
   semantica: 'semantica',
-  http: 'http',
 } as const;
 
 export interface Connector {
@@ -807,76 +806,6 @@ export interface UpdateSemanticaConfigReq {
   clearApiKey?: boolean;
 }
 
-export type HttpConnectorProtocol = typeof HttpConnectorProtocol[keyof typeof HttpConnectorProtocol];
-
-
-export const HttpConnectorProtocol = {
-  sync: 'sync',
-  staged: 'staged',
-  async: 'async',
-} as const;
-
-export type HttpConfigCustomHeaders = {[key: string]: string};
-
-export interface HttpConfig {
-  protocol?: HttpConnectorProtocol;
-  baseUrl?: string;
-  apiKeyConfigured?: boolean;
-  apiKeyMasked?: string;
-  timeoutSeconds?: number;
-  maxRetries?: number;
-  customHeaders?: HttpConfigCustomHeaders;
-}
-
-export type CreateHttpConfigReqCustomHeaders = {[key: string]: string};
-
-export interface CreateHttpConfigReq {
-  protocol?: HttpConnectorProtocol;
-  /**
-     * @minLength 1
-     * @maxLength 512
-     */
-  baseUrl: string;
-  /** @maxLength 512 */
-  apiKey?: string;
-  /**
-     * @minimum 5
-     * @maximum 1800
-     */
-  timeoutSeconds?: number;
-  /**
-     * @minimum 0
-     * @maximum 5
-     */
-  maxRetries?: number;
-  customHeaders?: CreateHttpConfigReqCustomHeaders;
-}
-
-export type UpdateHttpConfigReqCustomHeaders = {[key: string]: string};
-
-export interface UpdateHttpConfigReq {
-  protocol?: HttpConnectorProtocol;
-  /**
-     * @minLength 1
-     * @maxLength 512
-     */
-  baseUrl?: string;
-  /** @maxLength 512 */
-  apiKey?: string;
-  clearApiKey?: boolean;
-  /**
-     * @minimum 5
-     * @maximum 1800
-     */
-  timeoutSeconds?: number;
-  /**
-     * @minimum 0
-     * @maximum 5
-     */
-  maxRetries?: number;
-  customHeaders?: UpdateHttpConfigReqCustomHeaders;
-}
-
 export interface CreatePlatformReq {
   /**
      * @minLength 1
@@ -889,7 +818,6 @@ export interface CreatePlatformReq {
   autoOntologyConfig?: CreateAutoOntologyConfigReq;
   dataArtsConfig?: CreateDataArtsConfigReq;
   semanticaConfig?: CreateSemanticaConfigReq;
-  httpConfig?: CreateHttpConfigReq;
 }
 
 export interface UpdatePlatformReq {
@@ -905,7 +833,6 @@ export interface UpdatePlatformReq {
   autoOntologyConfig?: UpdateAutoOntologyConfigReq;
   dataArtsConfig?: UpdateDataArtsConfigReq;
   semanticaConfig?: UpdateSemanticaConfigReq;
-  httpConfig?: UpdateHttpConfigReq;
 }
 
 export interface Platform {
@@ -916,7 +843,6 @@ export interface Platform {
   autoOntologyConfig?: AutoOntologyConfig;
   dataArtsConfig?: DataArtsConfig;
   semanticaConfig?: SemanticaConfig;
-  httpConfig?: HttpConfig;
 }
 
 export interface ClonePlatformReq {
@@ -934,7 +860,6 @@ export interface ProbePlatformConnectionReq {
   autoOntologyConfig?: CreateAutoOntologyConfigReq;
   dataArtsConfig?: CreateDataArtsConfigReq;
   semanticaConfig?: CreateSemanticaConfigReq;
-  httpConfig?: CreateHttpConfigReq;
 }
 
 export interface PlatformConnectionResult {
@@ -1807,7 +1732,6 @@ export interface SystemHealth {
   activeRunningTasks?: number;
   llmConfigured?: boolean;
   judgeEnabled?: boolean;
-  mockPlatformsEnabled?: boolean;
   timestamp?: string;
 }
 

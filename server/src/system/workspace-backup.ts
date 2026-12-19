@@ -61,18 +61,6 @@ function toRedactedPlatformBackup(platform: Platform): CreatePlatformReq {
           baseUrl: platform.semanticaConfig?.baseUrl ?? '',
         },
       };
-    case 'http':
-      return {
-        ...base,
-        connectorId: 'http',
-        httpConfig: {
-          protocol: platform.httpConfig?.protocol ?? 'sync',
-          baseUrl: platform.httpConfig?.baseUrl ?? '',
-          timeoutSeconds: platform.httpConfig?.timeoutSeconds ?? 60,
-          maxRetries: platform.httpConfig?.maxRetries ?? 2,
-          customHeaders: { ...(platform.httpConfig?.customHeaders ?? {}) },
-        },
-      };
   }
 }
 
@@ -82,7 +70,6 @@ function platformDedupeSignature(input: {
   autoOntologyConfig?: { baseUrl?: string };
   dataArtsConfig?: { endpoint?: string };
   semanticaConfig?: { baseUrl?: string };
-  httpConfig?: { baseUrl?: string };
 }): string {
   const name = (input.name ?? '').trim().toLowerCase();
   const connector = input.connectorId ?? '';

@@ -3,8 +3,6 @@ import { builtinConnectors } from './builtin/index.js';
 import { customConnectors } from './custom/index.js';
 import {
   type ConnectorDefinition,
-  type ConnectorEvaluationPackage,
-  type ConnectorExecutionCallbacks,
   ConnectorNotImplementedError,
   type ConnectorProbeResult,
 } from './sdk.js';
@@ -32,9 +30,7 @@ function toPublicConnector(definition: ConnectorDefinition<any>): Connector {
     id: definition.id,
     name: definition.name,
     description: definition.description,
-    supportsAutomatedRun: Boolean(
-      definition.supportsAutomatedRun ?? definition.executeEvaluation,
-    ),
+    supportsAutomatedRun: Boolean(definition.supportsAutomatedRun),
   };
 }
 
@@ -73,18 +69,4 @@ export async function probeConnectorBinding(
     throw new ConnectorNotImplementedError(connectorId, 'probeConnection');
   }
   return definition.probeConnection(config, fetchImpl);
-}
-
-export async function executeConnectorBinding(
-  connectorId: string,
-  config: unknown,
-  pkg: ConnectorEvaluationPackage,
-  callbacks: ConnectorExecutionCallbacks,
-  fetchImpl: typeof globalThis.fetch = globalThis.fetch,
-): Promise<void> {
-  const definition = connectorMap.get(connectorId);
-  if (!definition || !definition.executeEvaluation) {
-    throw new ConnectorNotImplementedError(connectorId, 'executeEvaluation');
-  }
-  return definition.executeEvaluation(config, pkg, callbacks, fetchImpl);
 }

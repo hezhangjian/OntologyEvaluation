@@ -63,16 +63,12 @@ describe('System health diagnostics, workspace audit log, and backup/restore', (
       method: 'POST',
       url: '/api/v1/platforms',
       payload: {
-        name: 'HTTP Staged Adapter',
-        description: 'Connector-bound HTTP platform',
-        connectorId: 'http',
-        httpConfig: {
-          protocol: 'staged',
+        name: 'AutoOntology Adapter',
+        description: 'Connector-bound AutoOntology platform',
+        connectorId: 'autoontology',
+        autoOntologyConfig: {
           baseUrl: 'https://adapter.example.com/v1',
           apiKey: 'sk-super-secret-do-not-export-1234',
-          timeoutSeconds: 45,
-          maxRetries: 2,
-          customHeaders: { 'X-Team': 'Ontology' },
         },
       },
     });
@@ -98,7 +94,7 @@ describe('System health diagnostics, workspace audit log, and backup/restore', (
         datasetName: ds.name,
         platformId: boundPlat.id,
         platformName: boundPlat.name,
-        connectorId: 'http',
+        connectorId: 'autoontology',
         ontologyFileName: 'sales-out.ttl',
         ontologyText:
           '@prefix : <http://ex.org/#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n:Entity a owl:Class .\n:Order a owl:Class ; rdfs:subClassOf :Entity .\n:Product a owl:Class ; rdfs:subClassOf :Entity .\n:contains a owl:ObjectProperty ; rdfs:domain :Order ; rdfs:range :Product .',

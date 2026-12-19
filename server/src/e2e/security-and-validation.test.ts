@@ -56,21 +56,6 @@ describe('security, injection resistance, and HTTP boundary validation', () => {
   });
 
   it('rejects cloud metadata SSRF URLs on Connector configs', async () => {
-    const ssrfHttpPlat = await fetch(`${baseUrl}/api/v1/platforms`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        name: 'Metadata SSRF HTTP',
-        connectorId: 'http',
-        httpConfig: {
-          protocol: 'sync',
-          baseUrl: 'http://169.254.169.254/latest/meta-data',
-        },
-      }),
-    });
-    assert.equal(ssrfHttpPlat.status, 400);
-    await ssrfHttpPlat.text();
-
     const ssrfAutoPlat = await fetch(`${baseUrl}/api/v1/platforms`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -78,8 +63,7 @@ describe('security, injection resistance, and HTTP boundary validation', () => {
         name: 'Metadata SSRF Auto',
         connectorId: 'autoontology',
         autoOntologyConfig: {
-          endpoint: 'http://169.254.169.254/v1',
-          projectId: 'proj-1',
+          baseUrl: 'http://169.254.169.254/v1',
         },
       }),
     });

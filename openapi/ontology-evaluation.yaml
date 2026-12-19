@@ -2011,7 +2011,6 @@ components:
         - autoontology
         - dataarts
         - semantica
-        - http
 
     Connector:
       type: object
@@ -3006,87 +3005,6 @@ components:
         clearApiKey:
           type: boolean
 
-    HttpConnectorProtocol:
-      type: string
-      enum:
-        - sync
-        - staged
-        - async
-
-    HttpConfig:
-      type: object
-      properties:
-        protocol:
-          $ref: "#/components/schemas/HttpConnectorProtocol"
-        baseUrl:
-          type: string
-        apiKeyConfigured:
-          type: boolean
-        apiKeyMasked:
-          type: string
-        timeoutSeconds:
-          type: integer
-        maxRetries:
-          type: integer
-        customHeaders:
-          type: object
-          additionalProperties:
-            type: string
-
-    CreateHttpConfigReq:
-      type: object
-      required:
-        - baseUrl
-      properties:
-        protocol:
-          $ref: "#/components/schemas/HttpConnectorProtocol"
-        baseUrl:
-          type: string
-          minLength: 1
-          maxLength: 512
-        apiKey:
-          type: string
-          maxLength: 512
-        timeoutSeconds:
-          type: integer
-          minimum: 5
-          maximum: 1800
-        maxRetries:
-          type: integer
-          minimum: 0
-          maximum: 5
-        customHeaders:
-          type: object
-          additionalProperties:
-            type: string
-
-    UpdateHttpConfigReq:
-      type: object
-      properties:
-        protocol:
-          $ref: "#/components/schemas/HttpConnectorProtocol"
-        baseUrl:
-          type: string
-          minLength: 1
-          maxLength: 512
-        apiKey:
-          type: string
-          maxLength: 512
-        clearApiKey:
-          type: boolean
-        timeoutSeconds:
-          type: integer
-          minimum: 5
-          maximum: 1800
-        maxRetries:
-          type: integer
-          minimum: 0
-          maximum: 5
-        customHeaders:
-          type: object
-          additionalProperties:
-            type: string
-
     CreatePlatformReq:
       type: object
       required:
@@ -3107,8 +3025,6 @@ components:
           $ref: "#/components/schemas/CreateDataArtsConfigReq"
         semanticaConfig:
           $ref: "#/components/schemas/CreateSemanticaConfigReq"
-        httpConfig:
-          $ref: "#/components/schemas/CreateHttpConfigReq"
 
     UpdatePlatformReq:
       type: object
@@ -3130,8 +3046,6 @@ components:
           $ref: "#/components/schemas/UpdateDataArtsConfigReq"
         semanticaConfig:
           $ref: "#/components/schemas/UpdateSemanticaConfigReq"
-        httpConfig:
-          $ref: "#/components/schemas/UpdateHttpConfigReq"
 
     Platform:
       type: object
@@ -3150,8 +3064,6 @@ components:
           $ref: "#/components/schemas/DataArtsConfig"
         semanticaConfig:
           $ref: "#/components/schemas/SemanticaConfig"
-        httpConfig:
-          $ref: "#/components/schemas/HttpConfig"
 
     ClonePlatformReq:
       type: object
@@ -3177,8 +3089,6 @@ components:
           $ref: "#/components/schemas/CreateDataArtsConfigReq"
         semanticaConfig:
           $ref: "#/components/schemas/CreateSemanticaConfigReq"
-        httpConfig:
-          $ref: "#/components/schemas/CreateHttpConfigReq"
 
     PlatformConnectionResult:
       type: object
@@ -4638,8 +4548,6 @@ components:
         llmConfigured:
           type: boolean
         judgeEnabled:
-          type: boolean
-        mockPlatformsEnabled:
           type: boolean
         timestamp:
           type: string
