@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import {
   MAX_RICH_PREVIEW_BYTES,
   MAX_TEXT_PREVIEW_BYTES,
@@ -8,123 +7,108 @@ import {
   getDocumentPreviewLimitBytes,
   getExcelColumnLabel,
   normalizeSheetGrid,
-} from "./document-preview.ts";
+} from "./document-preview";
 
 describe("document preview classification", () => {
   it("routes docx, xlsx, and pdf to dedicated rich previewers instead of text", () => {
-    assert.equal(
+    expect(
       getDocumentPreviewKind(
         "report.docx",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       ),
-      "docx",
-    );
-    assert.equal(
+    ).toBe("docx");
+    expect(
       getDocumentPreviewKind(
         "metrics.xlsx",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       ),
-      "xlsx",
-    );
-    assert.equal(getDocumentPreviewKind("spec.pdf", "application/pdf"), "pdf");
+    ).toBe("xlsx");
+    expect(getDocumentPreviewKind("spec.pdf", "application/pdf")).toBe("pdf");
     // Extension takes precedence even when upload MIME type is generic or incorrect
-    assert.equal(
+    expect(
       getDocumentPreviewKind("report.DOCX", "application/octet-stream"),
-      "docx",
-    );
-    assert.equal(getDocumentPreviewKind("report.docx", "text/plain"), "docx");
-    assert.equal(
+    ).toBe("docx");
+    expect(getDocumentPreviewKind("report.docx", "text/plain")).toBe("docx");
+    expect(
       getDocumentPreviewKind("sheet.xlsx", "application/octet-stream"),
-      "xlsx",
-    );
-    assert.equal(
+    ).toBe("xlsx");
+    expect(
       getDocumentPreviewKind("manual.pdf", "application/octet-stream"),
-      "pdf",
-    );
+    ).toBe("pdf");
   });
 
   it("does not misclassify openxml or other binary files as text", () => {
-    assert.equal(
+    expect(
       getDocumentPreviewKind(
         "slides.pptx",
         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       ),
-      null,
-    );
-    assert.equal(
+    ).toBeNull();
+    expect(
       getDocumentPreviewKind("legacy.doc", "application/msword"),
-      null,
-    );
-    assert.equal(
+    ).toBeNull();
+    expect(
       getDocumentPreviewKind("legacy.xls", "application/vnd.ms-excel"),
-      null,
-    );
-    assert.equal(
+    ).toBeNull();
+    expect(
       getDocumentPreviewKind(
         "extensionless-slides",
         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       ),
-      null,
-    );
-    assert.equal(
-      getDocumentPreviewKind("archive.zip", "text/plain"),
-      null,
-    );
+    ).toBeNull();
+    expect(getDocumentPreviewKind("archive.zip", "text/plain")).toBeNull();
   });
 
   it("identifies plain-text and structured text formats accurately", () => {
-    assert.equal(getDocumentPreviewKind("notes.md", "text/markdown"), "text");
-    assert.equal(
-      getDocumentPreviewKind("schema.xml", "application/xml"),
+    expect(getDocumentPreviewKind("notes.md", "text/markdown")).toBe("text");
+    expect(getDocumentPreviewKind("schema.xml", "application/xml")).toBe(
       "text",
     );
-    assert.equal(
-      getDocumentPreviewKind("ontology.xml", "application/rdf+xml; charset=utf-8"),
+    expect(
+      getDocumentPreviewKind(
+        "ontology.xml",
+        "application/rdf+xml; charset=utf-8",
+      ),
+    ).toBe("text");
+    expect(getDocumentPreviewKind("config.yaml", "application/yaml")).toBe(
       "text",
     );
-    assert.equal(
-      getDocumentPreviewKind("config.yaml", "application/yaml"),
-      "text",
-    );
-    assert.equal(
+    expect(
       getDocumentPreviewKind("README", "text/plain; charset=utf-8"),
-      "text",
-    );
+    ).toBe("text");
   });
 
   it("returns appropriate inline size limits per preview kind", () => {
-    assert.equal(getDocumentPreviewLimitBytes("text"), MAX_TEXT_PREVIEW_BYTES);
-    assert.equal(getDocumentPreviewLimitBytes("docx"), MAX_RICH_PREVIEW_BYTES);
-    assert.equal(getDocumentPreviewLimitBytes("xlsx"), MAX_RICH_PREVIEW_BYTES);
-    assert.equal(getDocumentPreviewLimitBytes("pdf"), MAX_RICH_PREVIEW_BYTES);
+    expect(getDocumentPreviewLimitBytes("text")).toBe(MAX_TEXT_PREVIEW_BYTES);
+    expect(getDocumentPreviewLimitBytes("docx")).toBe(MAX_RICH_PREVIEW_BYTES);
+    expect(getDocumentPreviewLimitBytes("xlsx")).toBe(MAX_RICH_PREVIEW_BYTES);
+    expect(getDocumentPreviewLimitBytes("pdf")).toBe(MAX_RICH_PREVIEW_BYTES);
   });
 });
 
 describe("spreadsheet preview helpers", () => {
   it("computes Excel-style column labels", () => {
-    assert.equal(getExcelColumnLabel(0), "A");
-    assert.equal(getExcelColumnLabel(25), "Z");
-    assert.equal(getExcelColumnLabel(26), "AA");
-    assert.equal(getExcelColumnLabel(27), "AB");
-    assert.equal(getExcelColumnLabel(701), "ZZ");
-    assert.equal(getExcelColumnLabel(702), "AAA");
+    expect(getExcelColumnLabel(0)).toBe("A");
+    expect(getExcelColumnLabel(25)).toBe("Z");
+    expect(getExcelColumnLabel(26)).toBe("AA");
+    expect(getExcelColumnLabel(27)).toBe("AB");
+    expect(getExcelColumnLabel(701)).toBe("ZZ");
+    expect(getExcelColumnLabel(702)).toBe("AAA");
   });
 
   it("formats cell values including UTC dates and booleans", () => {
-    assert.equal(formatSpreadsheetCellValue(null), "");
-    assert.equal(formatSpreadsheetCellValue(undefined), "");
-    assert.equal(formatSpreadsheetCellValue("hello"), "hello");
-    assert.equal(formatSpreadsheetCellValue(42.5), "42.5");
-    assert.equal(formatSpreadsheetCellValue(true), "TRUE");
-    assert.equal(formatSpreadsheetCellValue(false), "FALSE");
-    assert.equal(
+    expect(formatSpreadsheetCellValue(null)).toBe("");
+    expect(formatSpreadsheetCellValue(undefined)).toBe("");
+    expect(formatSpreadsheetCellValue("hello")).toBe("hello");
+    expect(formatSpreadsheetCellValue(42.5)).toBe("42.5");
+    expect(formatSpreadsheetCellValue(true)).toBe("TRUE");
+    expect(formatSpreadsheetCellValue(false)).toBe("FALSE");
+    expect(
       formatSpreadsheetCellValue(new Date("2026-03-15T00:00:00.000Z")),
-      "2026-03-15",
-    );
-    assert.equal(
+    ).toBe("2026-03-15");
+    expect(
       formatSpreadsheetCellValue(new Date("2026-03-15T09:30:05.000Z")),
-      "2026-03-15 09:30:05",
-    );
+    ).toBe("2026-03-15 09:30:05");
   });
 
   it("normalizes ragged rows and reports truncation accurately", () => {
@@ -137,11 +121,11 @@ describe("spreadsheet preview helpers", () => {
       2,
       2,
     );
-    assert.equal(grid.totalRows, 3);
-    assert.equal(grid.totalCols, 3);
-    assert.equal(grid.columnCount, 2);
-    assert.equal(grid.truncated, true);
-    assert.deepEqual(grid.rows, [
+    expect(grid.totalRows).toBe(3);
+    expect(grid.totalCols).toBe(3);
+    expect(grid.columnCount).toBe(2);
+    expect(grid.truncated).toBe(true);
+    expect(grid.rows).toEqual([
       ["Name", "Score"],
       ["Alpha", "98"],
     ]);
