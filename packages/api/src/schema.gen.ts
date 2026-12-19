@@ -652,6 +652,115 @@ export interface ReportPage {
   offset?: number;
 }
 
+export type TaskStatus = typeof TaskStatus[keyof typeof TaskStatus];
+
+
+export const TaskStatus = {
+  pending: 'pending',
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
+export type TaskStageKey = typeof TaskStageKey[keyof typeof TaskStageKey];
+
+
+export const TaskStageKey = {
+  prepare: 'prepare',
+  modeling: 'modeling',
+  report: 'report',
+} as const;
+
+export type TaskStageStatus = typeof TaskStageStatus[keyof typeof TaskStageStatus];
+
+
+export const TaskStageStatus = {
+  pending: 'pending',
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
+export interface TaskStage {
+  key?: TaskStageKey;
+  status?: TaskStageStatus;
+  detail?: string;
+  startedAt?: string;
+  finishedAt?: string;
+  durationMs?: number;
+}
+
+export interface Task {
+  id?: string;
+  name?: string;
+  description?: string;
+  datasetId?: string;
+  datasetName?: string;
+  documentCount?: number;
+  tableCount?: number;
+  platformId?: string;
+  platformName?: string;
+  connectorId?: ConnectorId;
+  status?: TaskStatus;
+  currentStage?: TaskStageKey;
+  stages?: TaskStage[];
+  reportId?: string;
+  errorMessage?: string;
+  startedAt?: string;
+  finishedAt?: string;
+  durationMs?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateTaskReq {
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  name: string;
+  /** @maxLength 1024 */
+  description?: string;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  datasetId: string;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  platformId: string;
+  autoStart?: boolean;
+}
+
+export interface UpdateTaskReq {
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  name?: string;
+  /** @maxLength 1024 */
+  description?: string;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  datasetId?: string;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  platformId?: string;
+}
+
+export interface TaskPage {
+  items?: Task[];
+  total?: number;
+  limit?: number;
+  offset?: number;
+}
+
 /**
  * Invalid request.
  */
@@ -756,6 +865,16 @@ export type ListPlatformsParams = {
 };
 
 export type ListReportsParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** @minimum 0 */
+  offset?: OffsetParameter;
+};
+
+export type ListTasksParams = {
   /**
    * @minimum 1
    * @maximum 200

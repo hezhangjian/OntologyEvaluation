@@ -50,3 +50,7 @@ export function getConnector(id: string): Connector | null {
     description: definition.description,
   };
 }
+
+export function getConnectorDefinition(id: string): ConnectorDefinition | null {
+  return connectorMap.get(id) ?? null;
+}

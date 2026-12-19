@@ -1,8 +1,8 @@
 import {
   Database,
   FileCheck,
-  FlaskConical,
   HardDrive,
+  ListTodo,
   Plug,
   Server,
   type LucideIcon,
@@ -10,7 +10,7 @@ import {
 import { matchPath } from "react-router";
 
 export const navKeys = [
-  "evaluations",
+  "tasks",
   "reports",
   "datasets",
   "dataSources",
@@ -33,9 +33,9 @@ export interface NavItem {
 
 export const primaryNavItems: readonly NavItem[] = [
   {
-    href: "/evaluations",
-    icon: FlaskConical,
-    key: "evaluations",
+    href: "/tasks",
+    icon: ListTodo,
+    key: "tasks",
     section: "workflow",
   },
   {

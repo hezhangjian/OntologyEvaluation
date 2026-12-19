@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { matchPath, Route, Routes, useLocation } from "react-router";
+import { matchPath, Navigate, Route, Routes, useLocation } from "react-router";
 import { AppHeader } from "@/components/app-header/AppHeader";
 import {
   BreadcrumbProvider,
@@ -14,6 +14,8 @@ import { DatasetsPage } from "@/pages/datasets/DatasetsPage";
 import { PlatformsPage } from "@/pages/platforms/PlatformsPage";
 import { ReportsPage } from "@/pages/reports/ReportsPage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
+import { TaskDetailPage } from "@/pages/tasks/TaskDetailPage";
+import { TasksPage } from "@/pages/tasks/TasksPage";
 import "./App.css";
 
 function AppShell() {
@@ -39,7 +41,9 @@ function AppShell() {
         <main className="app-content">
           <Routes>
             <Route element={null} path="/" />
-            <Route element={null} path="/evaluations/*" />
+            <Route element={<TasksPage />} path="/tasks" />
+            <Route element={<TaskDetailPage />} path="/tasks/:taskId" />
+            <Route element={<Navigate replace to="/tasks" />} path="/evaluations/*" />
             <Route element={<ReportsPage />} path="/reports/*" />
             <Route element={<DatasetsPage />} path="/datasets" />
             <Route

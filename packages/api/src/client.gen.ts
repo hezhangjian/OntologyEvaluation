@@ -11,6 +11,7 @@ import type {
   CreateDatasetTablesReq,
   CreatePlatformReq,
   CreateReportReq,
+  CreateTaskReq,
   DataSource,
   DataSourcePage,
   DataSourceTableList,
@@ -34,12 +35,15 @@ import type {
   ListLlmModelsReq,
   ListPlatformsParams,
   ListReportsParams,
+  ListTasksParams,
   LlmModelList,
   LlmSettings,
   Platform,
   PlatformPage,
   Report,
   ReportPage,
+  Task,
+  TaskPage,
   TestDataSourceReq,
   TestDataSourceResp,
   UpdateDataSourceReq,
@@ -47,6 +51,7 @@ import type {
   UpdateDatasetReq,
   UpdateLlmSettingsReq,
   UpdatePlatformReq,
+  UpdateTaskReq,
   UploadDatasetDocumentBody
 } from './schema.gen';
 
@@ -1091,6 +1096,185 @@ export const deleteReport = async (reportId: string, options?: Parameters<typeof
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getListTasksUrl = (params?: ListTasksParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/tasks?${stringifiedParams}` : `/api/v1/tasks`
+}
+
+/**
+ * Lists Tasks with pagination.
+ * @summary List Tasks
+ */
+export const listTasks = async (params?: ListTasksParams, options?: Parameters<typeof apiFetch>[1]): Promise<TaskPage> => {
+
+  return apiFetch<TaskPage>(getListTasksUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getCreateTaskUrl = () => {
+
+
+
+
+  return `/api/v1/tasks`
+}
+
+/**
+ * Creates a Task.
+ * @summary Create a Task
+ */
+export const createTask = async (createTaskReq: CreateTaskReq, options?: Parameters<typeof apiFetch>[1]): Promise<Task> => {
+
+  return apiFetch<Task>(getCreateTaskUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createTaskReq, options?.headers)
+  }
+);}
+
+
+
+export const getGetTaskUrl = (taskId: string,) => {
+
+
+
+
+  return `/api/v1/tasks/${taskId}`
+}
+
+/**
+ * Gets a Task.
+ * @summary Get a Task
+ */
+export const getTask = async (taskId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Task> => {
+
+  return apiFetch<Task>(getGetTaskUrl(taskId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getUpdateTaskUrl = (taskId: string,) => {
+
+
+
+
+  return `/api/v1/tasks/${taskId}`
+}
+
+/**
+ * Updates a Task.
+ * @summary Update a Task
+ */
+export const updateTask = async (taskId: string,
+    updateTaskReq: UpdateTaskReq, options?: Parameters<typeof apiFetch>[1]): Promise<Task> => {
+
+  return apiFetch<Task>(getUpdateTaskUrl(taskId),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateTaskReq, options?.headers)
+  }
+);}
+
+
+
+export const getDeleteTaskUrl = (taskId: string,) => {
+
+
+
+
+  return `/api/v1/tasks/${taskId}`
+}
+
+/**
+ * Deletes a Task.
+ * @summary Delete a Task
+ */
+export const deleteTask = async (taskId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteTaskUrl(taskId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getStartTaskUrl = (taskId: string,) => {
+
+
+
+
+  return `/api/v1/tasks/${taskId}/start`
+}
+
+/**
+ * Starts an end-to-end Task through the bound platform connector.
+ * @summary Start a Task
+ */
+export const startTask = async (taskId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Task> => {
+
+  return apiFetch<Task>(getStartTaskUrl(taskId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export const getCancelTaskUrl = (taskId: string,) => {
+
+
+
+
+  return `/api/v1/tasks/${taskId}/cancel`
+}
+
+/**
+ * Cancels a running Task.
+ * @summary Cancel a Task
+ */
+export const cancelTask = async (taskId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Task> => {
+
+  return apiFetch<Task>(getCancelTaskUrl(taskId),
+  {
+    ...options,
+    method: 'POST'
 
 
   }
