@@ -14,10 +14,7 @@ import { registerOntologyRoutes } from './ontology/routes.js';
 import { registerPlatformRoutes } from './platforms/routes.js';
 import { registerReportRoutes } from './reports/routes.js';
 import { registerSettingsRoutes } from './settings/routes.js';
-import {
-  installHttpAuditHook,
-  registerSystemRoutes,
-} from './system/routes.js';
+import { registerSystemRoutes } from './system/routes.js';
 import type { ConnectorLifecycleOverrides } from './tasks/executor.js';
 import { registerTaskRoutes } from './tasks/routes.js';
 
@@ -43,7 +40,6 @@ export async function buildApp(
   app.decorate('db', db);
   app.decorate('dbPath', dbPath);
   app.decorate('storageDir', storage.storageDir);
-  installHttpAuditHook(app);
   app.addHook('onClose', async () => {
     db.$client.close();
     storage.cleanup();

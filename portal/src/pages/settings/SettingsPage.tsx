@@ -1,12 +1,11 @@
-import { Activity, Cpu, Scale, type LucideIcon } from "lucide-react";
+import { Cpu, Scale, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
 import { JudgeSettingsPanel } from "./JudgeSettingsPanel";
 import { LlmSettingsPanel } from "./LlmSettingsPanel";
-import { SystemHealthPanel } from "./SystemHealthPanel";
 import "./SettingsPage.css";
 
-type SettingsCategoryKey = "llm" | "judge" | "system";
+type SettingsCategoryKey = "llm" | "judge";
 
 interface SettingsCategory {
   icon: LucideIcon;
@@ -22,10 +21,6 @@ const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
     icon: Scale,
     key: "judge",
   },
-  {
-    icon: Activity,
-    key: "system",
-  },
 ];
 
 export function SettingsPage() {
@@ -35,9 +30,7 @@ export function SettingsPage() {
 
   const activeCategory: SettingsCategoryKey = pathname.endsWith("/judge")
     ? "judge"
-    : pathname.endsWith("/system")
-      ? "system"
-      : "llm";
+    : "llm";
 
   const selectCategory = (key: SettingsCategoryKey) => {
     navigate(`/settings/${key}`, {
@@ -80,7 +73,6 @@ export function SettingsPage() {
               onConfigureLlm={() => selectCategory("llm")}
             />
           )}
-          {activeCategory === "system" && <SystemHealthPanel />}
         </div>
       </div>
     </div>

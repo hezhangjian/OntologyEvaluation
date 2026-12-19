@@ -23,7 +23,7 @@ tags:
   - name: Setting
     description: System settings.
   - name: System
-    description: Runtime health diagnostics, workspace audit activity log, and portable workspace backup/restore.
+    description: Runtime health diagnostics.
 
 paths:
   /api/v1/connectors:
@@ -1836,69 +1836,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SystemHealth"
-
-  /api/v1/system/audit-events:
-    get:
-      tags:
-        - System
-      operationId: listAuditEvents
-      summary: List Workspace Audit Events
-      description: Lists recent workspace activity events recorded across datasets, platforms, tasks, reports, and settings.
-      parameters:
-        - $ref: "#/components/parameters/Limit"
-        - $ref: "#/components/parameters/Offset"
-        - name: entityType
-          in: query
-          schema:
-            type: string
-            maxLength: 32
-      responses:
-        "200":
-          description: Paginated list of audit events.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuditEventPage"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-
-  /api/v1/system/backup:
-    get:
-      tags:
-        - System
-      operationId: exportWorkspaceBackup
-      summary: Export Full Workspace Backup
-      description: Exports a portable JSON backup containing all datasets (with documents and QA pairs), platforms (with API keys redacted), and archived reports.
-      responses:
-        "200":
-          description: Portable workspace backup payload.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkspaceBackup"
-
-  /api/v1/system/restore:
-    post:
-      tags:
-        - System
-      operationId: restoreWorkspaceBackup
-      summary: Restore Workspace Backup
-      description: Non-destructively imports datasets, platforms, and reports from a portable workspace backup JSON payload.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/WorkspaceBackup"
-      responses:
-        "200":
-          description: Restore summary counts and any warnings.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkspaceRestoreResult"
-        "400":
-          $ref: "#/components/responses/BadRequest"
 
 components:
   parameters:
@@ -4524,8 +4461,6 @@ components:
           type: integer
         reports:
           type: integer
-        auditEvents:
-          type: integer
 
     SystemHealth:
       type: object
@@ -4551,73 +4486,3 @@ components:
           type: boolean
         timestamp:
           type: string
-
-    AuditEvent:
-      type: object
-      properties:
-        id:
-          type: string
-        action:
-          type: string
-        entityType:
-          type: string
-        entityId:
-          type: string
-          nullable: true
-        summary:
-          type: string
-        createdAt:
-          type: string
-
-    AuditEventPage:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/AuditEvent"
-        total:
-          type: integer
-        limit:
-          type: integer
-        offset:
-          type: integer
-
-    WorkspaceBackup:
-      type: object
-      required:
-        - format
-      properties:
-        format:
-          type: string
-          example: ontology-evaluation-workspace-backup/v1
-        exportedAt:
-          type: string
-        datasets:
-          type: array
-          items:
-            $ref: "#/components/schemas/DatasetBundle"
-        platforms:
-          type: array
-          items:
-            $ref: "#/components/schemas/CreatePlatformReq"
-        reports:
-          type: array
-          items:
-            $ref: "#/components/schemas/Report"
-
-    WorkspaceRestoreResult:
-      type: object
-      properties:
-        datasetsImported:
-          type: integer
-        platformsImported:
-          type: integer
-        platformsSkipped:
-          type: integer
-        reportsImported:
-          type: integer
-        warnings:
-          type: array
-          items:
-            type: string

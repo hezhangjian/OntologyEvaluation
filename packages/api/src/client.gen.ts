@@ -5,7 +5,6 @@
 import type {
   AnalyticsOverview,
   AnalyzeOntologyReq,
-  AuditEventPage,
   BatchDeleteDatasetQaPairsReq,
   BatchDeleteDatasetQaPairsResp,
   BatchDeleteReportsReq,
@@ -54,7 +53,6 @@ import type {
   ImportReportsBody,
   JudgeSettings,
   JudgeTestResult,
-  ListAuditEventsParams,
   ListConnectorsParams,
   ListDataSourcesParams,
   ListDatasetDocumentsParams,
@@ -100,9 +98,7 @@ import type {
   UpdateReportItemReviewReq,
   UpdateReportReq,
   UpdateTaskReq,
-  UploadDatasetDocumentBody,
-  WorkspaceBackup,
-  WorkspaceRestoreResult
+  UploadDatasetDocumentBody
 } from './schema.gen';
 
 import { apiFetch } from './fetcher';
@@ -2307,85 +2303,5 @@ export const getSystemHealth = async ( options?: Parameters<typeof apiFetch>[1])
     method: 'GET'
 
 
-  }
-);}
-
-
-
-export const getListAuditEventsUrl = (params?: ListAuditEventsParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/api/v1/system/audit-events?${stringifiedParams}` : `/api/v1/system/audit-events`
-}
-
-/**
- * Lists recent workspace activity events recorded across datasets, platforms, tasks, reports, and settings.
- * @summary List Workspace Audit Events
- */
-export const listAuditEvents = async (params?: ListAuditEventsParams, options?: Parameters<typeof apiFetch>[1]): Promise<AuditEventPage> => {
-
-  return apiFetch<AuditEventPage>(getListAuditEventsUrl(params),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-export const getExportWorkspaceBackupUrl = () => {
-
-
-
-
-  return `/api/v1/system/backup`
-}
-
-/**
- * Exports a portable JSON backup containing all datasets (with documents and QA pairs), platforms (with API keys redacted), and archived reports.
- * @summary Export Full Workspace Backup
- */
-export const exportWorkspaceBackup = async ( options?: Parameters<typeof apiFetch>[1]): Promise<WorkspaceBackup> => {
-
-  return apiFetch<WorkspaceBackup>(getExportWorkspaceBackupUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-export const getRestoreWorkspaceBackupUrl = () => {
-
-
-
-
-  return `/api/v1/system/restore`
-}
-
-/**
- * Non-destructively imports datasets, platforms, and reports from a portable workspace backup JSON payload.
- * @summary Restore Workspace Backup
- */
-export const restoreWorkspaceBackup = async (workspaceBackup: WorkspaceBackup, options?: Parameters<typeof apiFetch>[1]): Promise<WorkspaceRestoreResult> => {
-
-  return apiFetch<WorkspaceRestoreResult>(getRestoreWorkspaceBackupUrl(),
-  {
-    ...options,
-    ...jsonRequestOptions('POST', workspaceBackup, options?.headers)
   }
 );}

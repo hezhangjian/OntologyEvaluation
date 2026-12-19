@@ -1712,7 +1712,6 @@ export interface SystemHealthCounts {
   platforms?: number;
   tasks?: number;
   reports?: number;
-  auditEvents?: number;
 }
 
 export type SystemHealthStatus = typeof SystemHealthStatus[keyof typeof SystemHealthStatus];
@@ -1733,39 +1732,6 @@ export interface SystemHealth {
   llmConfigured?: boolean;
   judgeEnabled?: boolean;
   timestamp?: string;
-}
-
-export interface AuditEvent {
-  id?: string;
-  action?: string;
-  entityType?: string;
-  /** @nullable */
-  entityId?: string | null;
-  summary?: string;
-  createdAt?: string;
-}
-
-export interface AuditEventPage {
-  items?: AuditEvent[];
-  total?: number;
-  limit?: number;
-  offset?: number;
-}
-
-export interface WorkspaceBackup {
-  format: string;
-  exportedAt?: string;
-  datasets?: DatasetBundle[];
-  platforms?: CreatePlatformReq[];
-  reports?: Report[];
-}
-
-export interface WorkspaceRestoreResult {
-  datasetsImported?: number;
-  platformsImported?: number;
-  platformsSkipped?: number;
-  reportsImported?: number;
-  warnings?: string[];
 }
 
 /**
@@ -1930,16 +1896,4 @@ export type ImportReportsBody = {
 
 export type ExportReportParams = {
   format?: ReportExportFormat;
-};
-
-export type ListAuditEventsParams = {
-  /**
-   * @minimum 1
-   * @maximum 200
-   */
-  limit?: LimitParameter;
-  /** @minimum 0 */
-  offset?: OffsetParameter;
-  /** @maxLength 32 */
-  entityType?: string;
 };

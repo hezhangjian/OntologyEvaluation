@@ -50,7 +50,6 @@ import {
 import { ensureReportTable } from '../reports/schema.js';
 import { ensureSystemSettingTable } from '../settings/llm-store.js';
 import { getSystemHealth } from '../system/health.js';
-import { ensureSystemTables } from '../system/schema.js';
 import { ensureTaskTables } from '../tasks/schema.js';
 
 export interface McpContext {
@@ -67,7 +66,6 @@ export function initializeMcpContext(ctx: McpContext): void {
   ensureDatasetTables(ctx.db);
   ensureReportTable(ctx.db);
   ensureTaskTables(ctx.db);
-  ensureSystemTables(ctx.db);
 }
 
 function isRecord(val: unknown): val is Record<string, unknown> {

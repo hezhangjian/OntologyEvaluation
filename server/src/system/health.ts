@@ -11,7 +11,6 @@ import {
 import { readStoredLlmSettings } from '../settings/llm-store.js';
 import { nowIso } from '../shared/errors.js';
 import { ensureTaskTables } from '../tasks/schema.js';
-import { ensureSystemTables } from './schema.js';
 
 function safeStatBytes(filePath: string): number {
   try {
@@ -36,8 +35,7 @@ function countTableRows(
     | 'dataset_qa_pair'
     | 'platform'
     | 'task'
-    | 'report'
-    | 'audit_event',
+    | 'report',
 ): number {
   const row = db.$client
     .prepare(`SELECT COUNT(*) AS c FROM ${tableName}`)
@@ -60,7 +58,6 @@ export function getSystemHealth(
   ensurePlatformTable(db);
   ensureTaskTables(db);
   ensureReportTable(db);
-  ensureSystemTables(db);
 
   const runningRow = db.$client
     .prepare("SELECT COUNT(*) AS c FROM task WHERE status = 'running'")
@@ -83,7 +80,6 @@ export function getSystemHealth(
       platforms: countTableRows(db, 'platform'),
       tasks: countTableRows(db, 'task'),
       reports: countTableRows(db, 'report'),
-      auditEvents: countTableRows(db, 'audit_event'),
     },
     activeRunningTasks,
     llmConfigured,
