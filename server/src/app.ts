@@ -10,6 +10,7 @@ import { registerDatasetRoutes } from './datasets/routes.js';
 import { MAX_DOCUMENT_SIZE_BYTES } from './datasets/storage.js';
 import { openDatabase, openStorage, resolveDatabasePath } from './db/index.js';
 import { registerPlatformRoutes } from './platforms/routes.js';
+import { registerReportRoutes } from './reports/routes.js';
 import { registerSettingsRoutes } from './settings/routes.js';
 
 export interface BuildAppOptions {
@@ -52,6 +53,7 @@ export async function buildApp(
   });
   await app.register(registerPlatformRoutes);
   await app.register(registerDatasetRoutes);
+  await app.register(registerReportRoutes);
 
   return app;
 }
