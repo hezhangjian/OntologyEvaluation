@@ -30,6 +30,8 @@
   --header-height: 52px;
   --sidebar-width: 180px;
   --sidebar-collapsed-width: 56px;
+  /* Shared horizontal gutter for list and detail pages (5% of viewport, capped on ultrawide). */
+  --page-gutter: clamp(16px, 5vw, 96px);
 
   color: var(--text-primary);
   background: var(--surface-canvas);
@@ -75,4 +77,10 @@ body {
   min-width: 320px;
   color: var(--text-primary);
   background: var(--surface-canvas);
+}
+
+@media (max-width: 720px) {
+  :root {
+    --page-gutter: 16px;
+  }
 }
