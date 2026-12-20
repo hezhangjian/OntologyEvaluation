@@ -1,7 +1,7 @@
 .oe-page {
   max-width: 1180px;
   margin: 0 auto;
-  padding: 24px 28px 48px;
+  padding: 24px var(--page-gutter) 48px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -554,7 +554,7 @@
 
 @media (max-width: 768px) {
   .oe-page {
-    padding: 16px 14px 36px;
+    padding: 16px var(--page-gutter) 36px;
     gap: 14px;
   }
 

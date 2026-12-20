@@ -30,6 +30,8 @@
   --header-height: 52px;
   --sidebar-width: 180px;
   --sidebar-collapsed-width: 56px;
+  /* Shared horizontal gutter for list and detail pages (5% of the viewport). */
+  --page-gutter: 5vw;
 
   color: var(--text-primary);
   background: var(--surface-canvas);
