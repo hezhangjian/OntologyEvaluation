@@ -21,8 +21,10 @@ import type {
   Platform,
   Task,
   TaskStatus,
+  TaskTriggerType,
 } from "@ontology-evaluation/api/types";
 import {
+  CalendarClock,
   Database,
   FileCheck,
   ListTodo,
@@ -43,9 +45,11 @@ import {
   type TaskFormSubmitValues,
 } from "./TaskFormModal";
 import { buildDefaultTaskName, extractTaskApiError } from "./task-utils";
+import "@/pages/schedules/SchedulesPage.css";
 import "./TasksPage.css";
 
 type StatusFilter = "" | TaskStatus;
+type SourceFilter = "" | TaskTriggerType;
 
 export function TasksPage() {
   const { t, i18n } = useTranslation();
@@ -60,6 +64,7 @@ export function TasksPage() {
 
   const [keyword, setKeyword] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("");
   const [platformFilter, setPlatformFilter] = useState("");
   const [datasetFilter, setDatasetFilter] = useState("");
 
@@ -128,6 +133,15 @@ export function TasksPage() {
     [t],
   );
 
+  const sourceOptions = useMemo<readonly SelectOption<SourceFilter>[]>(
+    () => [
+      { label: t("tasks.allSources"), muted: true, value: "" },
+      { label: t("tasks.sources.manual"), value: "manual" },
+      { label: t("tasks.sources.schedule"), value: "schedule" },
+    ],
+    [t],
+  );
+
   const platformOptions = useMemo<readonly SelectOption[]>(() => {
     const map = new Map<string, string>();
     for (const item of items) {
@@ -166,6 +180,9 @@ export function TasksPage() {
       if (statusFilter && item.status !== statusFilter) {
         return false;
       }
+      if (sourceFilter && (item.triggerType ?? "manual") !== sourceFilter) {
+        return false;
+      }
       if (platformFilter && item.platformId !== platformFilter) {
         return false;
       }
@@ -185,15 +202,16 @@ export function TasksPage() {
         .toLowerCase();
       return haystack.includes(query);
     });
-  }, [datasetFilter, items, keyword, platformFilter, statusFilter]);
+  }, [datasetFilter, items, keyword, platformFilter, sourceFilter, statusFilter]);
 
   const hasActiveFilters = Boolean(
-    keyword.trim() || statusFilter || platformFilter || datasetFilter,
+    keyword.trim() || statusFilter || sourceFilter || platformFilter || datasetFilter,
   );
 
   const clearFilters = () => {
     setKeyword("");
     setStatusFilter("");
+    setSourceFilter("");
     setPlatformFilter("");
     setDatasetFilter("");
   };
@@ -349,6 +367,15 @@ export function TasksPage() {
 
           <div className="tasks-filter-select">
             <Select
+              id="tasks-source-filter"
+              onChange={setSourceFilter}
+              options={sourceOptions}
+              value={sourceFilter}
+            />
+          </div>
+
+          <div className="tasks-filter-select">
+            <Select
               id="tasks-platform-filter"
               onChange={setPlatformFilter}
               options={platformOptions}
@@ -472,14 +499,33 @@ export function TasksPage() {
                           <ListTodo aria-hidden="true" size={14} />
                         </span>
                         <div className="tasks-name-meta">
-                          <Link
-                            className="tasks-name"
-                            onClick={(event) => event.stopPropagation()}
-                            title={task.name}
-                            to={`/tasks/${task.id}`}
-                          >
-                            {task.name}
-                          </Link>
+                          <div className="tasks-platform-cell">
+                            <Link
+                              className="tasks-name"
+                              onClick={(event) => event.stopPropagation()}
+                              title={task.name}
+                              to={`/tasks/${task.id}`}
+                            >
+                              {task.name}
+                            </Link>
+                            {task.triggerType === "schedule" &&
+                              (task.scheduleId ? (
+                                <Link
+                                  className="schedules-source-tag"
+                                  onClick={(event) => event.stopPropagation()}
+                                  title={task.scheduleName ?? t("tasks.sources.schedule")}
+                                  to={`/schedules/${task.scheduleId}`}
+                                >
+                                  <CalendarClock aria-hidden="true" size={11} />
+                                  <span>{t("tasks.sources.schedule")}</span>
+                                </Link>
+                              ) : (
+                                <span className="schedules-source-tag">
+                                  <CalendarClock aria-hidden="true" size={11} />
+                                  <span>{t("tasks.sources.schedule")}</span>
+                                </span>
+                              ))}
+                          </div>
                           {subtitle && (
                             <span
                               className={

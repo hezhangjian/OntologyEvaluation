@@ -662,6 +662,14 @@ export const TaskStatus = {
   failed: 'failed',
 } as const;
 
+export type TaskTriggerType = typeof TaskTriggerType[keyof typeof TaskTriggerType];
+
+
+export const TaskTriggerType = {
+  manual: 'manual',
+  schedule: 'schedule',
+} as const;
+
 export type TaskStageKey = typeof TaskStageKey[keyof typeof TaskStageKey];
 
 
@@ -701,6 +709,9 @@ export interface Task {
   platformId?: string;
   platformName?: string;
   connectorId?: ConnectorId;
+  triggerType?: TaskTriggerType;
+  scheduleId?: string;
+  scheduleName?: string;
   status?: TaskStatus;
   currentStage?: TaskStageKey;
   stages?: TaskStage[];
@@ -756,6 +767,210 @@ export interface UpdateTaskReq {
 
 export interface TaskPage {
   items?: Task[];
+  total?: number;
+  limit?: number;
+  offset?: number;
+}
+
+export type ScheduleType = typeof ScheduleType[keyof typeof ScheduleType];
+
+
+export const ScheduleType = {
+  once: 'once',
+  interval: 'interval',
+  cron: 'cron',
+} as const;
+
+export type ScheduleOverlapPolicy = typeof ScheduleOverlapPolicy[keyof typeof ScheduleOverlapPolicy];
+
+
+export const ScheduleOverlapPolicy = {
+  skip: 'skip',
+  allow: 'allow',
+  cancel_previous: 'cancel_previous',
+} as const;
+
+export type ScheduleMisfirePolicy = typeof ScheduleMisfirePolicy[keyof typeof ScheduleMisfirePolicy];
+
+
+export const ScheduleMisfirePolicy = {
+  skip: 'skip',
+  run_once: 'run_once',
+} as const;
+
+export type ScheduleTriggerSource = typeof ScheduleTriggerSource[keyof typeof ScheduleTriggerSource];
+
+
+export const ScheduleTriggerSource = {
+  schedule: 'schedule',
+  manual: 'manual',
+} as const;
+
+export type ScheduleTriggerOutcome = typeof ScheduleTriggerOutcome[keyof typeof ScheduleTriggerOutcome];
+
+
+export const ScheduleTriggerOutcome = {
+  triggered: 'triggered',
+  skipped_overlap: 'skipped_overlap',
+  skipped_misfire: 'skipped_misfire',
+  failed: 'failed',
+} as const;
+
+export interface Schedule {
+  id?: string;
+  name?: string;
+  description?: string;
+  datasetId?: string;
+  datasetName?: string;
+  platformId?: string;
+  platformName?: string;
+  connectorId?: ConnectorId;
+  scheduleType?: ScheduleType;
+  scheduledAt?: string;
+  intervalSeconds?: number;
+  cronExpr?: string;
+  timezone?: string;
+  overlapPolicy?: ScheduleOverlapPolicy;
+  misfirePolicy?: ScheduleMisfirePolicy;
+  enabled?: boolean;
+  runCount?: number;
+  nextRunAt?: string;
+  lastTriggeredAt?: string;
+  lastTaskId?: string;
+  lastTriggerOutcome?: ScheduleTriggerOutcome;
+  lastError?: string;
+  expiresAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateScheduleReq {
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  name: string;
+  /** @maxLength 1024 */
+  description?: string;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  datasetId: string;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  platformId: string;
+  scheduleType: ScheduleType;
+  /** @maxLength 64 */
+  scheduledAt?: string;
+  /**
+     * @minimum 300
+     * @maximum 2592000
+     */
+  intervalSeconds?: number;
+  /** @maxLength 64 */
+  cronExpr?: string;
+  /** @maxLength 64 */
+  timezone?: string;
+  overlapPolicy?: ScheduleOverlapPolicy;
+  misfirePolicy?: ScheduleMisfirePolicy;
+  enabled?: boolean;
+  /** @maxLength 64 */
+  expiresAt?: string;
+}
+
+export interface UpdateScheduleReq {
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  name?: string;
+  /** @maxLength 1024 */
+  description?: string;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  datasetId?: string;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  platformId?: string;
+  scheduleType?: ScheduleType;
+  /** @maxLength 64 */
+  scheduledAt?: string;
+  /**
+     * @minimum 300
+     * @maximum 2592000
+     */
+  intervalSeconds?: number;
+  /** @maxLength 64 */
+  cronExpr?: string;
+  /** @maxLength 64 */
+  timezone?: string;
+  overlapPolicy?: ScheduleOverlapPolicy;
+  misfirePolicy?: ScheduleMisfirePolicy;
+  enabled?: boolean;
+  /** @maxLength 64 */
+  expiresAt?: string;
+  clearExpiresAt?: boolean;
+}
+
+export interface SchedulePage {
+  items?: Schedule[];
+  total?: number;
+  limit?: number;
+  offset?: number;
+}
+
+export interface PreviewScheduleReq {
+  scheduleType: ScheduleType;
+  /** @maxLength 64 */
+  scheduledAt?: string;
+  /**
+     * @minimum 300
+     * @maximum 2592000
+     */
+  intervalSeconds?: number;
+  /** @maxLength 64 */
+  cronExpr?: string;
+  /** @maxLength 64 */
+  timezone?: string;
+  /** @maxLength 64 */
+  expiresAt?: string;
+  /**
+     * @minimum 1
+     * @maximum 20
+     */
+  count?: number;
+}
+
+export interface SchedulePreview {
+  nextRunTimes?: string[];
+  timezone?: string;
+}
+
+export interface ScheduleTrigger {
+  id?: string;
+  scheduleId?: string;
+  taskId?: string;
+  taskName?: string;
+  taskStatus?: TaskStatus;
+  taskReportId?: string;
+  taskDurationMs?: number;
+  triggerSource?: ScheduleTriggerSource;
+  outcome?: ScheduleTriggerOutcome;
+  message?: string;
+  scheduledAt?: string;
+  triggeredAt?: string;
+  createdAt?: string;
+}
+
+export interface ScheduleTriggerPage {
+  items?: ScheduleTrigger[];
   total?: number;
   limit?: number;
   offset?: number;
@@ -875,6 +1090,34 @@ export type ListReportsParams = {
 };
 
 export type ListTasksParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** @minimum 0 */
+  offset?: OffsetParameter;
+  /** @maxLength 32 */
+  scheduleId?: string;
+  triggerType?: TaskTriggerType;
+};
+
+export type ListSchedulesParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** @minimum 0 */
+  offset?: OffsetParameter;
+  enabled?: boolean;
+  /** @maxLength 32 */
+  datasetId?: string;
+  /** @maxLength 32 */
+  platformId?: string;
+};
+
+export type ListScheduleTriggersParams = {
   /**
    * @minimum 1
    * @maximum 200

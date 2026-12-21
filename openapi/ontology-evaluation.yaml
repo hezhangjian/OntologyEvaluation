@@ -18,6 +18,8 @@ tags:
     description: Evaluation reports.
   - name: Task
     description: End-to-end ontology evaluation tasks.
+  - name: Schedule
+    description: Scheduled evaluation plans.
   - name: Setting
     description: System settings.
 
@@ -795,6 +797,15 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
+        - name: scheduleId
+          in: query
+          schema:
+            type: string
+            maxLength: 32
+        - name: triggerType
+          in: query
+          schema:
+            $ref: "#/components/schemas/TaskTriggerType"
       responses:
         "200":
           description: Paginated Tasks.
@@ -922,6 +933,186 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Task"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/schedules:
+    get:
+      tags:
+        - Schedule
+      operationId: listSchedules
+      summary: List Schedules
+      description: Lists Schedules with pagination.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - name: enabled
+          in: query
+          schema:
+            type: boolean
+        - name: datasetId
+          in: query
+          schema:
+            type: string
+            maxLength: 32
+        - name: platformId
+          in: query
+          schema:
+            type: string
+            maxLength: 32
+      responses:
+        "200":
+          description: Paginated Schedules.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchedulePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+    post:
+      tags:
+        - Schedule
+      operationId: createSchedule
+      summary: Create a Schedule
+      description: Creates a Schedule.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateScheduleReq"
+      responses:
+        "201":
+          description: Created Schedule.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/schedules/preview:
+    post:
+      tags:
+        - Schedule
+      operationId: previewSchedule
+      summary: Preview Schedule Run Times
+      description: Computes upcoming trigger timestamps for a Schedule configuration.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewScheduleReq"
+      responses:
+        "200":
+          description: Upcoming trigger timestamps.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchedulePreview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/schedules/{scheduleId}:
+    parameters:
+      - $ref: "#/components/parameters/ScheduleId"
+    get:
+      tags:
+        - Schedule
+      operationId: getSchedule
+      summary: Get a Schedule
+      description: Gets a Schedule.
+      responses:
+        "200":
+          description: Schedule.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags:
+        - Schedule
+      operationId: updateSchedule
+      summary: Update a Schedule
+      description: Updates a Schedule.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateScheduleReq"
+      responses:
+        "200":
+          description: Updated Schedule.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags:
+        - Schedule
+      operationId: deleteSchedule
+      summary: Delete a Schedule
+      description: Deletes a Schedule.
+      responses:
+        "204":
+          description: Deleted Schedule.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/schedules/{scheduleId}/trigger:
+    parameters:
+      - $ref: "#/components/parameters/ScheduleId"
+    post:
+      tags:
+        - Schedule
+      operationId: triggerSchedule
+      summary: Trigger a Schedule
+      description: Manually triggers a Schedule immediately without shifting its next planned run.
+      responses:
+        "201":
+          description: Recorded Schedule trigger.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleTrigger"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/schedules/{scheduleId}/triggers:
+    parameters:
+      - $ref: "#/components/parameters/ScheduleId"
+    get:
+      tags:
+        - Schedule
+      operationId: listScheduleTriggers
+      summary: List Schedule Triggers
+      description: Lists trigger history for a Schedule with pagination.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated Schedule triggers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleTriggerPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -1061,6 +1252,13 @@ components:
         maxLength: 32
     TaskId:
       name: taskId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
+    ScheduleId:
+      name: scheduleId
       in: path
       required: true
       schema:
@@ -1975,6 +2173,12 @@ components:
         - completed
         - failed
 
+    TaskTriggerType:
+      type: string
+      enum:
+        - manual
+        - schedule
+
     TaskStageKey:
       type: string
       enum:
@@ -2029,6 +2233,12 @@ components:
           type: string
         connectorId:
           $ref: "#/components/schemas/ConnectorId"
+        triggerType:
+          $ref: "#/components/schemas/TaskTriggerType"
+        scheduleId:
+          type: string
+        scheduleName:
+          type: string
         status:
           $ref: "#/components/schemas/TaskStatus"
         currentStage:
@@ -2103,6 +2313,283 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Task"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    ScheduleType:
+      type: string
+      enum:
+        - once
+        - interval
+        - cron
+
+    ScheduleOverlapPolicy:
+      type: string
+      enum:
+        - skip
+        - allow
+        - cancel_previous
+
+    ScheduleMisfirePolicy:
+      type: string
+      enum:
+        - skip
+        - run_once
+
+    ScheduleTriggerSource:
+      type: string
+      enum:
+        - schedule
+        - manual
+
+    ScheduleTriggerOutcome:
+      type: string
+      enum:
+        - triggered
+        - skipped_overlap
+        - skipped_misfire
+        - failed
+
+    Schedule:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        datasetId:
+          type: string
+        datasetName:
+          type: string
+        platformId:
+          type: string
+        platformName:
+          type: string
+        connectorId:
+          $ref: "#/components/schemas/ConnectorId"
+        scheduleType:
+          $ref: "#/components/schemas/ScheduleType"
+        scheduledAt:
+          type: string
+        intervalSeconds:
+          type: integer
+        cronExpr:
+          type: string
+        timezone:
+          type: string
+        overlapPolicy:
+          $ref: "#/components/schemas/ScheduleOverlapPolicy"
+        misfirePolicy:
+          $ref: "#/components/schemas/ScheduleMisfirePolicy"
+        enabled:
+          type: boolean
+        runCount:
+          type: integer
+        nextRunAt:
+          type: string
+        lastTriggeredAt:
+          type: string
+        lastTaskId:
+          type: string
+        lastTriggerOutcome:
+          $ref: "#/components/schemas/ScheduleTriggerOutcome"
+        lastError:
+          type: string
+        expiresAt:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    CreateScheduleReq:
+      type: object
+      required:
+        - name
+        - datasetId
+        - platformId
+        - scheduleType
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+        description:
+          type: string
+          maxLength: 1024
+        datasetId:
+          type: string
+          minLength: 1
+          maxLength: 32
+        platformId:
+          type: string
+          minLength: 1
+          maxLength: 32
+        scheduleType:
+          $ref: "#/components/schemas/ScheduleType"
+        scheduledAt:
+          type: string
+          maxLength: 64
+        intervalSeconds:
+          type: integer
+          minimum: 300
+          maximum: 2592000
+        cronExpr:
+          type: string
+          maxLength: 64
+        timezone:
+          type: string
+          maxLength: 64
+        overlapPolicy:
+          $ref: "#/components/schemas/ScheduleOverlapPolicy"
+        misfirePolicy:
+          $ref: "#/components/schemas/ScheduleMisfirePolicy"
+        enabled:
+          type: boolean
+        expiresAt:
+          type: string
+          maxLength: 64
+
+    UpdateScheduleReq:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+        description:
+          type: string
+          maxLength: 1024
+        datasetId:
+          type: string
+          minLength: 1
+          maxLength: 32
+        platformId:
+          type: string
+          minLength: 1
+          maxLength: 32
+        scheduleType:
+          $ref: "#/components/schemas/ScheduleType"
+        scheduledAt:
+          type: string
+          maxLength: 64
+        intervalSeconds:
+          type: integer
+          minimum: 300
+          maximum: 2592000
+        cronExpr:
+          type: string
+          maxLength: 64
+        timezone:
+          type: string
+          maxLength: 64
+        overlapPolicy:
+          $ref: "#/components/schemas/ScheduleOverlapPolicy"
+        misfirePolicy:
+          $ref: "#/components/schemas/ScheduleMisfirePolicy"
+        enabled:
+          type: boolean
+        expiresAt:
+          type: string
+          maxLength: 64
+        clearExpiresAt:
+          type: boolean
+
+    SchedulePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Schedule"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    PreviewScheduleReq:
+      type: object
+      required:
+        - scheduleType
+      properties:
+        scheduleType:
+          $ref: "#/components/schemas/ScheduleType"
+        scheduledAt:
+          type: string
+          maxLength: 64
+        intervalSeconds:
+          type: integer
+          minimum: 300
+          maximum: 2592000
+        cronExpr:
+          type: string
+          maxLength: 64
+        timezone:
+          type: string
+          maxLength: 64
+        expiresAt:
+          type: string
+          maxLength: 64
+        count:
+          type: integer
+          minimum: 1
+          maximum: 20
+
+    SchedulePreview:
+      type: object
+      properties:
+        nextRunTimes:
+          type: array
+          items:
+            type: string
+        timezone:
+          type: string
+
+    ScheduleTrigger:
+      type: object
+      properties:
+        id:
+          type: string
+        scheduleId:
+          type: string
+        taskId:
+          type: string
+        taskName:
+          type: string
+        taskStatus:
+          $ref: "#/components/schemas/TaskStatus"
+        taskReportId:
+          type: string
+        taskDurationMs:
+          type: integer
+        triggerSource:
+          $ref: "#/components/schemas/ScheduleTriggerSource"
+        outcome:
+          $ref: "#/components/schemas/ScheduleTriggerOutcome"
+        message:
+          type: string
+        scheduledAt:
+          type: string
+        triggeredAt:
+          type: string
+        createdAt:
+          type: string
+
+    ScheduleTriggerPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleTrigger"
         total:
           type: integer
         limit:

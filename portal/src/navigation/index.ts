@@ -1,4 +1,5 @@
 import {
+  CalendarClock,
   Database,
   FileCheck,
   HardDrive,
@@ -11,6 +12,7 @@ import { matchPath } from "react-router";
 
 export const navKeys = [
   "tasks",
+  "schedules",
   "reports",
   "datasets",
   "dataSources",
@@ -36,6 +38,12 @@ export const primaryNavItems: readonly NavItem[] = [
     href: "/tasks",
     icon: ListTodo,
     key: "tasks",
+    section: "workflow",
+  },
+  {
+    href: "/schedules",
+    icon: CalendarClock,
+    key: "schedules",
     section: "workflow",
   },
   {

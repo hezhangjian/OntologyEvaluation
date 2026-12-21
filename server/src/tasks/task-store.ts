@@ -7,6 +7,7 @@ import type {
   TaskStageKey,
   TaskStageStatus,
   TaskStatus,
+  TaskTriggerType,
   UpdateTaskReq,
 } from '@ontology-evaluation/api/types';
 import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
@@ -52,6 +53,7 @@ function toPublicTask(row: TaskRow, stages: readonly TaskStage[]): Task {
     tableCount: row.tableCount,
     platformId: row.platformId,
     platformName: row.platformName,
+    triggerType: row.triggerType,
     status: row.status,
     currentStage: row.currentStage,
     stages: [...stages],
@@ -60,6 +62,12 @@ function toPublicTask(row: TaskRow, stages: readonly TaskStage[]): Task {
   };
   if (row.connectorId !== null) {
     result.connectorId = row.connectorId;
+  }
+  if (row.scheduleId !== null) {
+    result.scheduleId = row.scheduleId;
+  }
+  if (row.scheduleName !== null) {
+    result.scheduleName = row.scheduleName;
   }
   if (row.reportId !== null) {
     result.reportId = row.reportId;
@@ -153,19 +161,45 @@ export function getTaskRow(db: AppDatabase, id: string): TaskRow | null {
   return db.select().from(task).where(eq(task.id, id)).get() ?? null;
 }
 
+export interface ListTasksFilter {
+  scheduleId?: string;
+  triggerType?: TaskTriggerType;
+}
+
 export function listTasks(
   db: AppDatabase,
   limit: number,
   offset: number,
+  filter: ListTasksFilter = {},
 ): TaskPage {
-  const totalRow = db.select({ total: count() }).from(task).get();
-  const rows = db
-    .select()
-    .from(task)
-    .orderBy(desc(task.updatedAt), desc(task.id))
-    .limit(limit)
-    .offset(offset)
-    .all();
+  const conditions = [];
+  if (filter.scheduleId) {
+    conditions.push(eq(task.scheduleId, filter.scheduleId));
+  }
+  if (filter.triggerType) {
+    conditions.push(eq(task.triggerType, filter.triggerType));
+  }
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const totalRow = whereClause
+    ? db.select({ total: count() }).from(task).where(whereClause).get()
+    : db.select({ total: count() }).from(task).get();
+  const rows = whereClause
+    ? db
+        .select()
+        .from(task)
+        .where(whereClause)
+        .orderBy(desc(task.updatedAt), desc(task.id))
+        .limit(limit)
+        .offset(offset)
+        .all()
+    : db
+        .select()
+        .from(task)
+        .orderBy(desc(task.updatedAt), desc(task.id))
+        .limit(limit)
+        .offset(offset)
+        .all();
 
   const stagesMap = loadStagesByTaskIds(
     db,
@@ -180,6 +214,27 @@ export function listTasks(
   };
 }
 
+export function listRunningTaskIdsForSchedule(
+  db: AppDatabase,
+  scheduleId: string,
+): string[] {
+  return db
+    .select({ id: task.id })
+    .from(task)
+    .where(and(eq(task.scheduleId, scheduleId), eq(task.status, 'running')))
+    .all()
+    .map((row) => row.id);
+}
+
+export function countRunningScheduledTasks(db: AppDatabase): number {
+  const row = db
+    .select({ total: count() })
+    .from(task)
+    .where(and(eq(task.triggerType, 'schedule'), eq(task.status, 'running')))
+    .get();
+  return row?.total ?? 0;
+}
+
 export function getTask(db: AppDatabase, id: string): Task | null {
   const row = getTaskRow(db, id);
   if (!row) {
@@ -189,7 +244,17 @@ export function getTask(db: AppDatabase, id: string): Task | null {
   return toPublicTask(row, stagesMap.get(row.id) ?? []);
 }
 
-export function createTaskRecord(db: AppDatabase, req: CreateTaskReq): Task {
+export interface CreateTaskOrigin {
+  triggerType?: TaskTriggerType;
+  scheduleId?: string | null;
+  scheduleName?: string | null;
+}
+
+export function createTaskRecord(
+  db: AppDatabase,
+  req: CreateTaskReq,
+  origin: CreateTaskOrigin = {},
+): Task {
   const name = req.name.trim();
   if (!name || name.length > 32) {
     throw new TaskValidationError(
@@ -224,6 +289,9 @@ export function createTaskRecord(db: AppDatabase, req: CreateTaskReq): Task {
         platformId: plat.id,
         platformName: plat.name,
         connectorId: plat.connectorId ?? null,
+        triggerType: origin.triggerType ?? 'manual',
+        scheduleId: origin.scheduleId ?? null,
+        scheduleName: origin.scheduleName ?? null,
         status: 'pending',
         currentStage: 'prepare',
         reportId: null,

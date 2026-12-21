@@ -3,6 +3,7 @@ import type {
   TaskStageKey,
   TaskStageStatus,
   TaskStatus,
+  TaskTriggerType,
 } from '@ontology-evaluation/api/types';
 import {
   index,
@@ -35,6 +36,12 @@ export const task = sqliteTable(
     platformId: text('platform_id').notNull(),
     platformName: text('platform_name').notNull(),
     connectorId: text('connector_id').$type<ConnectorId>(),
+    triggerType: text('trigger_type')
+      .$type<TaskTriggerType>()
+      .notNull()
+      .default('manual'),
+    scheduleId: text('schedule_id'),
+    scheduleName: text('schedule_name'),
     status: text('status').$type<TaskStatus>().notNull().default('pending'),
     currentStage: text('current_stage')
       .$type<TaskStageKey>()
@@ -53,6 +60,11 @@ export const task = sqliteTable(
     index('idx_task_status').on(table.status),
     index('idx_task_dataset_id').on(table.datasetId),
     index('idx_task_platform_id').on(table.platformId),
+    index('idx_task_schedule_id_created_at_id').on(
+      table.scheduleId,
+      table.createdAt,
+      table.id,
+    ),
   ],
 );
 
@@ -99,6 +111,9 @@ export function ensureTaskTables(db: AppDatabase): void {
       platform_id TEXT NOT NULL,
       platform_name TEXT NOT NULL,
       connector_id TEXT,
+      trigger_type TEXT NOT NULL DEFAULT 'manual',
+      schedule_id TEXT,
+      schedule_name TEXT,
       status TEXT NOT NULL DEFAULT 'pending',
       current_stage TEXT NOT NULL DEFAULT 'prepare',
       report_id TEXT,
@@ -133,5 +148,30 @@ export function ensureTaskTables(db: AppDatabase): void {
       ON task_stage (task_id, stage_key);
     CREATE INDEX IF NOT EXISTS idx_task_stage_task_id_stage_order
       ON task_stage (task_id, stage_order ASC);
+  `);
+
+  const existingColumns = new Set(
+    (
+      db.$client.prepare('PRAGMA table_info(task)').all() as Array<{
+        name: string;
+      }>
+    ).map((col) => col.name),
+  );
+
+  if (!existingColumns.has('trigger_type')) {
+    db.$client.exec(
+      "ALTER TABLE task ADD COLUMN trigger_type TEXT NOT NULL DEFAULT 'manual';",
+    );
+  }
+  if (!existingColumns.has('schedule_id')) {
+    db.$client.exec('ALTER TABLE task ADD COLUMN schedule_id TEXT;');
+  }
+  if (!existingColumns.has('schedule_name')) {
+    db.$client.exec('ALTER TABLE task ADD COLUMN schedule_name TEXT;');
+  }
+
+  db.$client.exec(`
+    CREATE INDEX IF NOT EXISTS idx_task_schedule_id_created_at_id
+      ON task (schedule_id, created_at DESC, id DESC);
   `);
 }
