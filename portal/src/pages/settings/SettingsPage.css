@@ -1,7 +1,7 @@
 .settings-page {
   width: 100%;
-  max-width: 960px;
-  padding: 24px 28px;
+  max-width: calc(960px + var(--page-gutter) * 2);
+  padding: 24px var(--page-gutter);
 }
 
 .settings-layout {
