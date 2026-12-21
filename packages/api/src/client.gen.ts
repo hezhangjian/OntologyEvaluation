@@ -11,6 +11,7 @@ import type {
   CreateDatasetTablesReq,
   CreatePlatformReq,
   CreateReportReq,
+  CreateScheduleReq,
   CreateTaskReq,
   DataSource,
   DataSourcePage,
@@ -35,13 +36,21 @@ import type {
   ListLlmModelsReq,
   ListPlatformsParams,
   ListReportsParams,
+  ListScheduleTriggersParams,
+  ListSchedulesParams,
   ListTasksParams,
   LlmModelList,
   LlmSettings,
   Platform,
   PlatformPage,
+  PreviewScheduleReq,
   Report,
   ReportPage,
+  Schedule,
+  SchedulePage,
+  SchedulePreview,
+  ScheduleTrigger,
+  ScheduleTriggerPage,
   Task,
   TaskPage,
   TestDataSourceReq,
@@ -51,6 +60,7 @@ import type {
   UpdateDatasetReq,
   UpdateLlmSettingsReq,
   UpdatePlatformReq,
+  UpdateScheduleReq,
   UpdateTaskReq,
   UploadDatasetDocumentBody
 } from './schema.gen';
@@ -1275,6 +1285,217 @@ export const cancelTask = async (taskId: string, options?: Parameters<typeof api
   {
     ...options,
     method: 'POST'
+
+
+  }
+);}
+
+
+
+export const getListSchedulesUrl = (params?: ListSchedulesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/schedules?${stringifiedParams}` : `/api/v1/schedules`
+}
+
+/**
+ * Lists Schedules with pagination.
+ * @summary List Schedules
+ */
+export const listSchedules = async (params?: ListSchedulesParams, options?: Parameters<typeof apiFetch>[1]): Promise<SchedulePage> => {
+
+  return apiFetch<SchedulePage>(getListSchedulesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getCreateScheduleUrl = () => {
+
+
+
+
+  return `/api/v1/schedules`
+}
+
+/**
+ * Creates a Schedule.
+ * @summary Create a Schedule
+ */
+export const createSchedule = async (createScheduleReq: CreateScheduleReq, options?: Parameters<typeof apiFetch>[1]): Promise<Schedule> => {
+
+  return apiFetch<Schedule>(getCreateScheduleUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createScheduleReq, options?.headers)
+  }
+);}
+
+
+
+export const getPreviewScheduleUrl = () => {
+
+
+
+
+  return `/api/v1/schedules/preview`
+}
+
+/**
+ * Computes upcoming trigger timestamps for a Schedule configuration.
+ * @summary Preview Schedule Run Times
+ */
+export const previewSchedule = async (previewScheduleReq: PreviewScheduleReq, options?: Parameters<typeof apiFetch>[1]): Promise<SchedulePreview> => {
+
+  return apiFetch<SchedulePreview>(getPreviewScheduleUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', previewScheduleReq, options?.headers)
+  }
+);}
+
+
+
+export const getGetScheduleUrl = (scheduleId: string,) => {
+
+
+
+
+  return `/api/v1/schedules/${scheduleId}`
+}
+
+/**
+ * Gets a Schedule.
+ * @summary Get a Schedule
+ */
+export const getSchedule = async (scheduleId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Schedule> => {
+
+  return apiFetch<Schedule>(getGetScheduleUrl(scheduleId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getUpdateScheduleUrl = (scheduleId: string,) => {
+
+
+
+
+  return `/api/v1/schedules/${scheduleId}`
+}
+
+/**
+ * Updates a Schedule.
+ * @summary Update a Schedule
+ */
+export const updateSchedule = async (scheduleId: string,
+    updateScheduleReq: UpdateScheduleReq, options?: Parameters<typeof apiFetch>[1]): Promise<Schedule> => {
+
+  return apiFetch<Schedule>(getUpdateScheduleUrl(scheduleId),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateScheduleReq, options?.headers)
+  }
+);}
+
+
+
+export const getDeleteScheduleUrl = (scheduleId: string,) => {
+
+
+
+
+  return `/api/v1/schedules/${scheduleId}`
+}
+
+/**
+ * Deletes a Schedule.
+ * @summary Delete a Schedule
+ */
+export const deleteSchedule = async (scheduleId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteScheduleUrl(scheduleId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getTriggerScheduleUrl = (scheduleId: string,) => {
+
+
+
+
+  return `/api/v1/schedules/${scheduleId}/trigger`
+}
+
+/**
+ * Manually triggers a Schedule immediately without shifting its next planned run.
+ * @summary Trigger a Schedule
+ */
+export const triggerSchedule = async (scheduleId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ScheduleTrigger> => {
+
+  return apiFetch<ScheduleTrigger>(getTriggerScheduleUrl(scheduleId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export const getListScheduleTriggersUrl = (scheduleId: string,
+    params?: ListScheduleTriggersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/schedules/${scheduleId}/triggers?${stringifiedParams}` : `/api/v1/schedules/${scheduleId}/triggers`
+}
+
+/**
+ * Lists trigger history for a Schedule with pagination.
+ * @summary List Schedule Triggers
+ */
+export const listScheduleTriggers = async (scheduleId: string,
+    params?: ListScheduleTriggersParams, options?: Parameters<typeof apiFetch>[1]): Promise<ScheduleTriggerPage> => {
+
+  return apiFetch<ScheduleTriggerPage>(getListScheduleTriggersUrl(scheduleId,params),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

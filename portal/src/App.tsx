@@ -14,6 +14,8 @@ import { DatasetsPage } from "@/pages/datasets/DatasetsPage";
 import { OverviewPage } from "@/pages/overview/OverviewPage";
 import { PlatformsPage } from "@/pages/platforms/PlatformsPage";
 import { ReportsPage } from "@/pages/reports/ReportsPage";
+import { ScheduleDetailPage } from "@/pages/schedules/ScheduleDetailPage";
+import { SchedulesPage } from "@/pages/schedules/SchedulesPage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import { TaskDetailPage } from "@/pages/tasks/TaskDetailPage";
 import { TasksPage } from "@/pages/tasks/TasksPage";
@@ -44,6 +46,11 @@ function AppShell() {
             <Route element={<OverviewPage />} path="/" />
             <Route element={<TasksPage />} path="/tasks" />
             <Route element={<TaskDetailPage />} path="/tasks/:taskId" />
+            <Route element={<SchedulesPage />} path="/schedules" />
+            <Route
+              element={<ScheduleDetailPage />}
+              path="/schedules/:scheduleId"
+            />
             <Route element={<Navigate replace to="/tasks" />} path="/evaluations/*" />
             <Route element={<ReportsPage />} path="/reports/*" />
             <Route element={<DatasetsPage />} path="/datasets" />

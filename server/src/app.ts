@@ -11,6 +11,9 @@ import { MAX_DOCUMENT_SIZE_BYTES } from './datasets/storage.js';
 import { openDatabase, openStorage, resolveDatabasePath } from './db/index.js';
 import { registerPlatformRoutes } from './platforms/routes.js';
 import { registerReportRoutes } from './reports/routes.js';
+import { registerScheduleRoutes } from './schedules/routes.js';
+import { TaskScheduler } from './schedules/scheduler.js';
+import { ensureScheduleTables } from './schedules/schema.js';
 import { registerSettingsRoutes } from './settings/routes.js';
 import type { ConnectorLifecycleOverrides } from './tasks/executor.js';
 import { registerTaskRoutes } from './tasks/routes.js';
@@ -21,6 +24,10 @@ export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
   dataSourceInspector?: DataSourceInspector;
   connectorLifecycles?: ConnectorLifecycleOverrides;
+  enableScheduler?: boolean;
+  schedulerTickMs?: number;
+  maxConcurrentScheduledTasks?: number;
+  clock?: () => Date;
 }
 
 export async function buildApp(
@@ -34,8 +41,19 @@ export async function buildApp(
     logger: options.logger ?? false,
   });
 
+  const clock = options.clock ?? (() => new Date());
+  const scheduler = new TaskScheduler({
+    db,
+    logger: app.log,
+    connectorLifecycles: options.connectorLifecycles,
+    tickIntervalMs: options.schedulerTickMs,
+    maxConcurrentTasks: options.maxConcurrentScheduledTasks,
+    clock,
+  });
+
   app.decorate('db', db);
   app.decorate('storageDir', storage.storageDir);
+  app.decorate('scheduler', scheduler);
   app.addHook('onClose', async () => {
     db.$client.close();
     storage.cleanup();
@@ -60,6 +78,19 @@ export async function buildApp(
   await app.register(registerTaskRoutes, {
     connectorLifecycles: options.connectorLifecycles,
   });
+  ensureScheduleTables(db);
+  await app.register(registerScheduleRoutes, {
+    scheduler,
+    clock,
+  });
+
+  app.addHook('onClose', async () => {
+    await scheduler.stop();
+  });
+
+  if (options.enableScheduler) {
+    scheduler.start();
+  }
 
   return app;
 }

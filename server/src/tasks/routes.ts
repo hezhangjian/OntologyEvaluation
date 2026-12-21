@@ -1,5 +1,6 @@
 import type {
   CreateTaskReq,
+  TaskTriggerType,
   UpdateTaskReq,
 } from '@ontology-evaluation/api/types';
 import type { FastifyInstance, FastifyReply } from 'fastify';
@@ -31,11 +32,13 @@ export interface TaskRouteOptions {
   connectorLifecycles?: ConnectorLifecycleOverrides;
 }
 
-const paginationQuerystringSchema = {
+const listTasksQuerystringSchema = {
   type: 'object',
   properties: {
     limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 },
     offset: { type: 'integer', minimum: 0, default: 0 },
+    scheduleId: { type: 'string', minLength: 1, maxLength: 32 },
+    triggerType: { type: 'string', enum: ['manual', 'schedule'] },
   },
 } as const;
 
@@ -98,11 +101,21 @@ export async function registerTaskRoutes(
     abortAllDatabaseTasks(app.db);
   });
 
-  app.get<{ Querystring: { limit: number; offset: number } }>(
+  app.get<{
+    Querystring: {
+      limit: number;
+      offset: number;
+      scheduleId?: string;
+      triggerType?: TaskTriggerType;
+    };
+  }>(
     '/api/v1/tasks',
-    { schema: { querystring: paginationQuerystringSchema } },
+    { schema: { querystring: listTasksQuerystringSchema } },
     async (request) =>
-      listTasks(app.db, request.query.limit, request.query.offset),
+      listTasks(app.db, request.query.limit, request.query.offset, {
+        scheduleId: request.query.scheduleId,
+        triggerType: request.query.triggerType,
+      }),
   );
 
   app.post<{ Body: CreateTaskReq }>(

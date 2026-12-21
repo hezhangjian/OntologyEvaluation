@@ -20,6 +20,7 @@ import type {
 import {
   AlertCircle,
   ArrowLeft,
+  CalendarClock,
   CheckCircle2,
   Clock,
   Database,
@@ -40,6 +41,7 @@ import {
   type TaskFormSubmitValues,
 } from "./TaskFormModal";
 import { extractTaskApiError, formatTaskDuration } from "./task-utils";
+import "@/pages/schedules/SchedulesPage.css";
 import "./TasksPage.css";
 
 const STAGE_ORDER: readonly TaskStageKey[] = [
@@ -266,6 +268,25 @@ export function TaskDetailPage() {
                     <span className="tasks-status-dot" />
                     <span>{t(`tasks.statuses.${status}`)}</span>
                   </span>
+                  {task.triggerType === "schedule" &&
+                    (task.scheduleId ? (
+                      <Link
+                        className="schedules-source-tag"
+                        to={`/schedules/${task.scheduleId}`}
+                      >
+                        <CalendarClock aria-hidden="true" size={12} />
+                        <span>
+                          {task.scheduleName ?? t("tasks.sources.schedule")}
+                        </span>
+                      </Link>
+                    ) : (
+                      <span className="schedules-source-tag">
+                        <CalendarClock aria-hidden="true" size={12} />
+                        <span>
+                          {task.scheduleName ?? t("tasks.sources.schedule")}
+                        </span>
+                      </span>
+                    ))}
                 </div>
                 {task.description && (
                   <p className="task-detail-desc">{task.description}</p>

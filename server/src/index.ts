@@ -2,6 +2,7 @@ import { buildApp } from './app.js';
 
 const start = async () => {
   const app = await buildApp({
+    enableScheduler: true,
     logger: {
       level: 'info',
       transport: {
