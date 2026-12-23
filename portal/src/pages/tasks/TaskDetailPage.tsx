@@ -328,7 +328,10 @@ export function TaskDetailPage() {
               ) : null}
 
               {task.reportId && (
-                <Link className="tasks-btn tasks-btn-secondary" to="/reports">
+                <Link
+                  className="tasks-btn tasks-btn-secondary"
+                  to={`/reports/${task.reportId}`}
+                >
                   <FileCheck aria-hidden="true" size={14} />
                   <span>{t("tasks.viewReportAction")}</span>
                 </Link>
@@ -471,7 +474,10 @@ export function TaskDetailPage() {
             {status === "completed" && task.reportId && (
               <div className="task-notice is-success">
                 <span>{t("tasks.completedHint")}</span>
-                <Link className="tasks-btn tasks-btn-primary" to="/reports">
+                <Link
+                  className="tasks-btn tasks-btn-primary"
+                  to={`/reports/${task.reportId}`}
+                >
                   <FileCheck aria-hidden="true" size={14} />
                   <span>{t("tasks.viewReportAction")}</span>
                 </Link>

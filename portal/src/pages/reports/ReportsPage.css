@@ -99,6 +99,7 @@
 }
 
 .reports-row {
+  cursor: pointer;
   transition: background-color 120ms ease;
 }
 
@@ -150,8 +151,13 @@
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1.4;
+  text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.reports-name:hover {
+  text-decoration: underline;
 }
 
 .reports-sub {
@@ -273,6 +279,7 @@
   border-radius: 8px;
   font-size: 13px;
   font-weight: 500;
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -319,4 +326,105 @@
 :root.dark .reports-icon-btn.is-danger:hover,
 :root[data-theme="dark"] .reports-icon-btn.is-danger:hover {
   color: #f87171;
+}
+
+/* Detail page */
+.report-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.report-detail-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.report-detail-icon {
+  display: inline-grid;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--text-primary);
+  background: var(--surface-control-track);
+}
+
+.report-detail-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.report-detail-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.report-detail-sub {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.report-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.report-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.report-meta-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-canvas);
+}
+
+.report-meta-label {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.report-meta-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-meta-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.report-meta-link:hover {
+  text-decoration: underline;
 }

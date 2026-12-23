@@ -504,7 +504,7 @@ export function ScheduleDetailPage() {
                                     aria-label={t("tasks.viewReportAction")}
                                     className="tasks-icon-btn"
                                     title={t("tasks.viewReportAction")}
-                                    to="/reports"
+                                    to={`/reports/${trigger.taskReportId}`}
                                   >
                                     <FileCheck aria-hidden="true" size={14} />
                                   </Link>

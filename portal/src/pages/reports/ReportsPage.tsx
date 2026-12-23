@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import {
   ApiError,
   deleteReport,
@@ -7,6 +7,7 @@ import {
 import type { Report } from "@ontology-evaluation/api/types";
 import { Database, FileCheck, Search, Server, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Link, useNavigate } from "react-router";
 import { Select, type SelectOption } from "@/components/select/Select";
 import { formatTimestamp } from "@/pages/datasets/dataset-utils";
 import "./ReportsPage.css";
@@ -26,6 +27,7 @@ function extractReportApiError(error: unknown, fallback: string): string {
 
 export function ReportsPage() {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
 
   const [items, setItems] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
@@ -136,6 +138,17 @@ export function ReportsPage() {
     setDatasetFilter("");
   };
 
+  const handleRowKeyDown = (
+    event: KeyboardEvent<HTMLTableRowElement>,
+    reportId?: string,
+  ) => {
+    if (!reportId || event.target !== event.currentTarget) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      navigate(`/reports/${reportId}`);
+    }
+  };
+
   return (
     <div className="reports-page">
       <div className="reports-toolbar">
@@ -237,16 +250,31 @@ export function ReportsPage() {
             </thead>
             <tbody>
               {filteredItems.map((report) => (
-                <tr className="reports-row" key={report.id}>
+                <tr
+                  className="reports-row"
+                  key={report.id}
+                  onClick={() => {
+                    if (report.id) {
+                      navigate(`/reports/${report.id}`);
+                    }
+                  }}
+                  onKeyDown={(event) => handleRowKeyDown(event, report.id)}
+                  tabIndex={0}
+                >
                   <td>
                     <div className="reports-name-cell">
                       <span className="reports-row-icon">
                         <FileCheck aria-hidden="true" size={14} />
                       </span>
                       <div className="reports-name-meta">
-                        <span className="reports-name" title={report.name}>
+                        <Link
+                          className="reports-name"
+                          onClick={(event) => event.stopPropagation()}
+                          title={report.name}
+                          to={`/reports/${report.id}`}
+                        >
                           {report.name}
-                        </span>
+                        </Link>
                         {report.evaluationName && (
                           <span
                             className="reports-sub"
@@ -286,7 +314,10 @@ export function ReportsPage() {
                     </span>
                   </td>
 
-                  <td className="is-actions">
+                  <td
+                    className="is-actions"
+                    onClick={(event) => event.stopPropagation()}
+                  >
                     <div className="reports-row-actions">
                       <button
                         aria-label={t("reports.deleteAction")}

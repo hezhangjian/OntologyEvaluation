@@ -337,7 +337,10 @@ export function OverviewPage() {
               <ul className="overview-list">
                 {reports.map((report) => (
                   <li className="overview-list-item" key={report.id}>
-                    <Link className="overview-item-link" to="/reports">
+                    <Link
+                      className="overview-item-link"
+                      to={`/reports/${report.id}`}
+                    >
                       <div className="overview-item-main">
                         <span className="overview-item-name">
                           {report.name}
