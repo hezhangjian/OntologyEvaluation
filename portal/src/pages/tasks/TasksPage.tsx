@@ -629,7 +629,7 @@ export function TasksPage() {
                             aria-label={t("tasks.viewReportAction")}
                             className="tasks-icon-btn"
                             title={t("tasks.viewReportAction")}
-                            to="/reports"
+                            to={`/reports/${task.reportId}`}
                           >
                             <FileCheck aria-hidden="true" size={14} />
                           </Link>
