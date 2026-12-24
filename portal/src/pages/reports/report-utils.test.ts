@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@ontology-evaluation/api/client";
 import {
+  areRowValuesDifferent,
+  buildReportComparePath,
   buildReportExportFileName,
   buildReportsArchiveFileName,
   extractReportApiError,
   isSupportedReportImportFileName,
+  moveArrayItem,
+  parseCompareReportIds,
   serializeReportSnapshotJson,
 } from "./report-utils";
 
@@ -52,5 +56,27 @@ describe("report-utils", () => {
     expect(extractReportApiError(new Error("Network"), "Fallback")).toBe(
       "Fallback",
     );
+  });
+
+  it("parses and formats deduplicated multi-column compare report IDs", () => {
+    expect(parseCompareReportIds(null)).toEqual([]);
+    expect(parseCompareReportIds(" , rpt_1 , rpt_2, rpt_1 , ")).toEqual([
+      "rpt_1",
+      "rpt_2",
+    ]);
+    expect(buildReportComparePath([])).toBe("/reports/compare");
+    expect(buildReportComparePath(["rpt_a", "rpt_b", "rpt_a"])).toBe(
+      "/reports/compare?ids=rpt_a,rpt_b",
+    );
+  });
+
+  it("detects cross-column value differences and reorders columns cleanly", () => {
+    expect(areRowValuesDifferent(["DataArts"])).toBe(false);
+    expect(areRowValuesDifferent(["DataArts", "DataArts"])).toBe(false);
+    expect(areRowValuesDifferent(["DataArts", "AutoOntology"])).toBe(true);
+
+    expect(moveArrayItem(["a", "b", "c"], 0, 1)).toEqual(["b", "a", "c"]);
+    expect(moveArrayItem(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
+    expect(moveArrayItem(["a", "b"], 0, 5)).toEqual(["a", "b"]);
   });
 });
