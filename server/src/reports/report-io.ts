@@ -1,12 +1,20 @@
 import path from 'node:path';
 import {
   ConnectorId,
+  ReportExportFormat,
+  ReportSourceType,
+  type DatasetDocument,
+  type QualityGateConfig,
   type Report,
+  type ReportItemComparison,
   type ReportSnapshot,
+  type ReportSummary,
 } from '@ontology-evaluation/api/types';
 import type { AppDatabase } from '../db/index.js';
+import type { FileDownloadPayload } from '../shared/http-utils.js';
 import { ReportNotFoundError, ReportValidationError } from './errors.js';
-import { getReportsByIds } from './report-store.js';
+import { buildStandaloneHtmlReport } from './report-html-renderer.js';
+import { getReport, getReportsByIds } from './report-store.js';
 import { createZipArchive, extractZipEntries } from './zip-archive.js';
 
 export const REPORT_SNAPSHOT_FORMAT = 'ontology-evaluation/report';
@@ -17,6 +25,7 @@ export const MAX_REPORT_JSON_ENTRY_BYTES = 2 * 1024 * 1024;
 export const MAX_REPORT_TOTAL_UNCOMPRESSED_BYTES = 50 * 1024 * 1024;
 
 const VALID_CONNECTOR_IDS = new Set<string>(Object.values(ConnectorId));
+const VALID_SOURCE_TYPES = new Set<string>(Object.values(ReportSourceType));
 
 export interface ImportedReportSeed {
   readonly name: string;
@@ -27,6 +36,16 @@ export interface ImportedReportSeed {
   readonly datasetId: string;
   readonly datasetName: string;
   readonly createdAt?: string;
+  readonly sourceType?: ReportSourceType;
+  readonly modelingSummary?: string;
+  readonly ontologyFileName?: string;
+  readonly ontologyText?: string;
+  readonly tags?: string[];
+  readonly notes?: string;
+  readonly qualityGate?: QualityGateConfig | null;
+  readonly sourceDocuments?: DatasetDocument[];
+  readonly summary?: ReportSummary;
+  readonly items?: ReportItemComparison[];
 }
 
 export function buildReportSnapshot(
@@ -245,6 +264,51 @@ function parseReportRecord(
     }
   }
 
+  const rawSourceType =
+    typeof record.sourceType === 'string' &&
+    VALID_SOURCE_TYPES.has(record.sourceType)
+      ? (record.sourceType as ReportSourceType)
+      : ReportSourceType.imported;
+
+  const modelingSummary =
+    typeof record.modelingSummary === 'string'
+      ? record.modelingSummary.slice(0, 4000)
+      : undefined;
+  const ontologyFileName =
+    typeof record.ontologyFileName === 'string'
+      ? record.ontologyFileName.slice(0, 128)
+      : undefined;
+  const ontologyText =
+    typeof record.ontologyText === 'string'
+      ? record.ontologyText.slice(0, 524288)
+      : undefined;
+  const notes =
+    typeof record.notes === 'string' ? record.notes.slice(0, 4000) : undefined;
+  const tags = Array.isArray(record.tags)
+    ? record.tags
+        .map((t) => String(t ?? '').trim().slice(0, 32))
+        .filter(Boolean)
+        .slice(0, 20)
+    : undefined;
+  const qualityGate =
+    record.qualityGate &&
+    typeof record.qualityGate === 'object' &&
+    !Array.isArray(record.qualityGate)
+      ? (record.qualityGate as QualityGateConfig)
+      : undefined;
+  const sourceDocuments = Array.isArray(record.sourceDocuments)
+    ? (record.sourceDocuments as DatasetDocument[])
+    : undefined;
+  const summary =
+    record.summary &&
+    typeof record.summary === 'object' &&
+    !Array.isArray(record.summary)
+      ? (record.summary as ReportSummary)
+      : undefined;
+  const items = Array.isArray(record.items)
+    ? (record.items as ReportItemComparison[])
+    : undefined;
+
   return {
     name,
     evaluationName,
@@ -254,6 +318,16 @@ function parseReportRecord(
     datasetId,
     datasetName,
     createdAt,
+    sourceType: rawSourceType,
+    modelingSummary,
+    ontologyFileName,
+    ontologyText,
+    tags,
+    notes,
+    qualityGate,
+    sourceDocuments,
+    summary,
+    items,
   };
 }
 
@@ -398,4 +472,148 @@ export function parseReportImportFile(
   }
 
   return seeds;
+}
+
+function formatPct(value?: number): string {
+  return `${((value ?? 0) * 100).toFixed(1)}%`;
+}
+
+function formatSignedPct(value?: number): string {
+  const pct = (value ?? 0) * 100;
+  return `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
+}
+
+function escapeCsvCell(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  if (/[",\r\n]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
+function buildMarkdownReport(report: Report): string {
+  const s = report.summary ?? {};
+  const items = report.items ?? [];
+  const total = s.totalQuestions ?? items.length;
+  return [
+    `# ${report.name} — Before vs After Ontology Modeling Report`,
+    '',
+    `- **Platform**: ${report.platformName ?? '—'}`,
+    `- **Dataset**: ${report.datasetName ?? '—'}`,
+    `- **Judge Mode**: ${s.judgeMode === 'llm' ? 'LLM Semantic Judge' : 'Deterministic Text Grader'}`,
+    `- **Source Documents**: ${(report.sourceDocuments ?? []).map((f) => f.fileName).join(', ') || '—'}`,
+    ...(report.ontologyFileName
+      ? [`- **Generated Ontology Artifact**: \`${report.ontologyFileName}\``]
+      : []),
+    ...(report.gateResult?.configured
+      ? [
+          `- **Quality Gate**: ${report.gateResult.passed ? 'PASS' : `FAIL (${(report.gateResult.reasons ?? []).join('; ')})`}`,
+        ]
+      : []),
+    ...(s.mcnemarPValue != null
+      ? [
+          `- **McNemar Exact p-value**: p=${s.mcnemarPValue < 0.001 ? '<0.001' : s.mcnemarPValue.toFixed(3)} (${s.isStatisticallySignificant ? 'significant' : 'not significant'})`,
+        ]
+      : []),
+    ...(s.avgAfterLatencyMs != null
+      ? [
+          `- **Post-Modeling Latency**: avg ${Math.round(s.avgAfterLatencyMs)}ms${s.p95AfterLatencyMs != null ? ` (P95 ${Math.round(s.p95AfterLatencyMs)}ms)` : ''}`,
+        ]
+      : []),
+    ...(report.modelingSummary
+      ? [`- **Modeling Summary**: ${report.modelingSummary}`]
+      : []),
+    `- **Timestamp**: ${report.updatedAt ?? report.createdAt ?? ''}`,
+    '',
+    '## Core Metrics',
+    '',
+    '| Stage | Accuracy | Correct | Partial | Wrong | Avg Score |',
+    '| --- | --- | --- | --- | --- | --- |',
+    `| Before Modeling | ${formatPct(s.beforeAccuracy)} | ${s.beforeCorrectCount ?? 0}/${total} | ${s.beforePartialCount ?? 0} | ${s.beforeWrongCount ?? 0} | ${formatPct(s.beforeAvgScore)} |`,
+    `| After Modeling | ${formatPct(s.afterAccuracy)} | ${s.afterCorrectCount ?? 0}/${total} | ${s.afterPartialCount ?? 0} | ${s.afterWrongCount ?? 0} | ${formatPct(s.afterAvgScore)} |`,
+    `| **Modeling Uplift (Δ)** | **${formatSignedPct(s.accuracyDelta)}** | ↑${s.improvedCount ?? 0} | =${s.unchangedCount ?? 0} | ↓${s.regressedCount ?? 0} | **${formatSignedPct(s.scoreDelta)}** |`,
+    '',
+    '## Per-Question Comparison',
+    '',
+    '| # | Question | Reference Answer | Before Answer | Before Status | After Answer | After Status | Change |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    ...items.map((item) => {
+      const cols = [
+        String(item.index ?? ''),
+        (item.question ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' '),
+        (item.answer ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' '),
+        (item.beforeAnswer || '—').replace(/\|/g, '\\|').replace(/\r?\n/g, ' '),
+        String(item.beforeStatus ?? ''),
+        (item.afterAnswer || '—').replace(/\|/g, '\\|').replace(/\r?\n/g, ' '),
+        String(item.afterStatus ?? ''),
+        String(item.change ?? ''),
+      ];
+      return `| ${cols.join(' | ')} |`;
+    }),
+  ].join('\n');
+}
+
+function buildCsvReport(report: Report): string {
+  const items = report.items ?? [];
+  const header =
+    'index,qaPairId,question,answer,beforeAnswer,beforeStatus,beforeScore,afterAnswer,afterStatus,afterScore,change,beforeReason,afterReason';
+  const rows = items.map((item) =>
+    [
+      String(item.index ?? ''),
+      escapeCsvCell(item.qaPairId ?? ''),
+      escapeCsvCell(item.question ?? ''),
+      escapeCsvCell(item.answer ?? ''),
+      escapeCsvCell(item.beforeAnswer ?? ''),
+      String(item.beforeStatus ?? ''),
+      item.beforeScore !== undefined ? String(item.beforeScore) : '',
+      escapeCsvCell(item.afterAnswer ?? ''),
+      String(item.afterStatus ?? ''),
+      item.afterScore !== undefined ? String(item.afterScore) : '',
+      String(item.change ?? ''),
+      escapeCsvCell(item.beforeReason ?? ''),
+      escapeCsvCell(item.afterReason ?? ''),
+    ].join(','),
+  );
+  return `\uFEFF${[header, ...rows].join('\n')}`;
+}
+
+export function exportSingleReportFile(
+  db: AppDatabase,
+  reportId: string,
+  format: ReportExportFormat = ReportExportFormat.json,
+): FileDownloadPayload {
+  const found = getReport(db, reportId);
+  const base = sanitizeFileSlug(found.name ?? reportId, 'report');
+
+  if (format === ReportExportFormat.markdown) {
+    return {
+      fileName: `${base}.md`,
+      mimeType: 'text/markdown; charset=utf-8',
+      content: Buffer.from(buildMarkdownReport(found), 'utf8'),
+    };
+  }
+  if (format === ReportExportFormat.csv) {
+    return {
+      fileName: `${base}.csv`,
+      mimeType: 'text/csv; charset=utf-8',
+      content: Buffer.from(buildCsvReport(found), 'utf8'),
+    };
+  }
+  if (format === ReportExportFormat.html) {
+    return {
+      fileName: `${base}.oeval.html`,
+      mimeType: 'text/html; charset=utf-8',
+      content: Buffer.from(
+        buildStandaloneHtmlReport(found, REPORT_SNAPSHOT_FORMAT),
+        'utf8',
+      ),
+    };
+  }
+
+  const snapshot = buildReportSnapshot(found);
+  return {
+    fileName: buildReportJsonFileName(found),
+    mimeType: 'application/json; charset=utf-8',
+    content: Buffer.from(`${JSON.stringify(snapshot, null, 2)}\n`, 'utf8'),
+  };
 }

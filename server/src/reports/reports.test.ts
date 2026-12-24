@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { crc32 } from 'node:zlib';
 import {
   ConnectorId,
+  type AnalyticsOverview,
+  type Dataset,
+  type DatasetQaPairPage,
   type ImportReportsResp,
   type Report,
   type ReportPage,
@@ -476,5 +479,179 @@ describe('Reports API', () => {
       payload: badExtMultipart.body,
     });
     assert.equal(badExtRes.statusCode, 400);
+  });
+
+  it('creates direct reports with quality gates, supports HITL review & regrade, and computes analytics', async () => {
+    const sampleRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/datasets/samples',
+      payload: { template: 'sales_orders', name: 'Sales Eval' },
+    });
+    assert.equal(sampleRes.statusCode, 201);
+    const ds = sampleRes.json<Dataset>();
+
+    const qaPage = (
+      await app.inject({
+        method: 'GET',
+        url: `/api/v1/datasets/${ds.id}/qa-pairs`,
+      })
+    ).json<DatasetQaPairPage>();
+    const qaPairs = qaPage.items ?? [];
+    assert.ok(qaPairs.length >= 4);
+
+    const ttlText = [
+      '@prefix : <http://example.org/sales#> .',
+      '@prefix owl: <http://www.w3.org/2002/07/owl#> .',
+      '@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .',
+      '@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .',
+      ':Entity a owl:Class ; rdfs:label "Entity" ; rdfs:comment "Root domain entity." .',
+      ':Customer a owl:Class ; rdfs:subClassOf :Entity ; rdfs:label "Customer" ; rdfs:comment "Buyer entity." .',
+      ':Order a owl:Class ; rdfs:subClassOf :Entity ; rdfs:label "Order" ; rdfs:comment "Purchase order." .',
+      ':orderAmount a owl:DatatypeProperty ; rdfs:label "order amount" ; rdfs:domain :Order ; rdfs:range xsd:decimal .',
+      ':placedBy a owl:ObjectProperty ; rdfs:label "placed by" ; rdfs:domain :Order ; rdfs:range :Customer .',
+    ].join('\n');
+
+    const createRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/reports',
+      payload: {
+        name: 'AutoOntology Run 1',
+        datasetId: ds.id,
+        platformName: 'AutoOntology',
+        connectorId: 'autoontology',
+        modelingSummary: 'Extracted Customer and Order classes.',
+        ontologyFileName: 'sales-model.ttl',
+        ontologyText: ttlText,
+        qualityGate: {
+          minAfterAccuracy: 0.5,
+          minUplift: 0.2,
+          maxRegressions: 0,
+        },
+        items: qaPairs.map((qa, idx) => ({
+          qaPairId: qa.id,
+          beforeAnswer: idx === 0 ? qa.answer : 'unknown',
+          afterAnswer: idx < qaPairs.length - 1 ? qa.answer : 'wrong guess',
+          beforeLatencyMs: 120,
+          afterLatencyMs: 95,
+        })),
+      },
+    });
+    assert.equal(createRes.statusCode, 201);
+    const created = createRes.json<Report>();
+    assert.ok(created.id?.startsWith('rpt_'));
+    assert.equal(created.connectorId, 'autoontology');
+    assert.equal(created.gateResult?.configured, true);
+    assert.equal(created.gateResult?.passed, true);
+
+    const lastQaId = qaPairs[qaPairs.length - 1]?.id!;
+    const reviewRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/reports/${created.id}/items/${lastQaId}`,
+      payload: {
+        afterStatus: 'correct',
+        afterScore: 1,
+        reviewNote: 'Accepted domain synonym.',
+      },
+    });
+    assert.equal(reviewRes.statusCode, 200);
+    const reviewed = reviewRes.json<Report>();
+    assert.equal(reviewed.summary?.afterAccuracy, 1);
+    assert.equal(reviewed.summary?.humanReviewedCount, 1);
+
+    const regradeRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/reports/${created.id}/regrades`,
+      payload: { preserveHumanReviewed: true },
+    });
+    assert.equal(regradeRes.statusCode, 200);
+    assert.equal(regradeRes.json<Report>().summary?.afterAccuracy, 1);
+
+    const patchMetaRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/reports/${created.id}`,
+      payload: {
+        name: 'AutoOntology Gold',
+        notes: 'Approved baseline',
+        tags: ['gold', 'q4'],
+      },
+    });
+    assert.equal(patchMetaRes.statusCode, 200);
+    assert.deepEqual(patchMetaRes.json<Report>().tags, ['gold', 'q4']);
+
+    const analyticsRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/analytics/overview',
+    });
+    assert.equal(analyticsRes.statusCode, 200);
+    const analytics = analyticsRes.json<AnalyticsOverview>();
+    assert.equal(analytics.totals?.reports, 1);
+    assert.equal(analytics.platformMatrix?.[0]?.platformName, 'AutoOntology');
+  });
+
+  it('exports formatted HTML/CSV/Markdown reports and extracts hard-case failure datasets', async () => {
+    const sampleRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/datasets/samples',
+      payload: { template: 'x200_weld', name: 'Weld Benchmark' },
+    });
+    const ds = sampleRes.json<Dataset>();
+    const qaPairs =
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/api/v1/datasets/${ds.id}/qa-pairs`,
+        })
+      ).json<DatasetQaPairPage>().items ?? [];
+
+    const rptARes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/reports',
+      payload: {
+        name: 'Platform A',
+        datasetId: ds.id,
+        platformName: 'Baseline Engine',
+        items: qaPairs.map((qa, idx) => ({
+          qaPairId: qa.id,
+          beforeAnswer: 'unknown',
+          afterAnswer: idx < 2 ? qa.answer : 'wrong',
+        })),
+      },
+    });
+    const rptA = rptARes.json<Report>();
+
+    const htmlExportRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/${rptA.id}/exports?format=html`,
+    });
+    assert.equal(htmlExportRes.statusCode, 200);
+    assert.match(htmlExportRes.body, /oeval-report-json/);
+
+    const mdExportRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/${rptA.id}/exports?format=markdown`,
+    });
+    assert.equal(mdExportRes.statusCode, 200);
+    assert.match(mdExportRes.body, /Core Metrics/);
+
+    const csvExportRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/${rptA.id}/exports?format=csv`,
+    });
+    assert.equal(csvExportRes.statusCode, 200);
+    assert.match(csvExportRes.body, /qaPairId/);
+
+    const failDsRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/reports/${rptA.id}/failure-datasets`,
+      payload: {
+        name: 'Weld Hard Cases',
+        mode: 'failed_after',
+        includeSourceDocuments: true,
+      },
+    });
+    assert.equal(failDsRes.statusCode, 201);
+    const failDs = failDsRes.json<Dataset>();
+    assert.equal(failDs.documentCount, ds.documentCount);
+    assert.equal(failDs.qaPairCount, qaPairs.length - 2);
   });
 });
