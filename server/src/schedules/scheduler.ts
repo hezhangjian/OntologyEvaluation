@@ -1,5 +1,6 @@
 import type { ScheduleTrigger } from '@ontology-evaluation/api/types';
 import type { FastifyBaseLogger } from 'fastify';
+import type { DataSourceInspector } from '../data-sources/data-source-inspector.js';
 import { getDataset } from '../datasets/dataset-store.js';
 import type { AppDatabase } from '../db/index.js';
 import { getStoredPlatform } from '../platforms/platform-store.js';
@@ -30,6 +31,8 @@ export const DEFAULT_MAX_CONCURRENT_SCHEDULED_TASKS = 3;
 
 export interface TaskSchedulerOptions {
   db: AppDatabase;
+  storageDir?: string;
+  dataSourceInspector?: DataSourceInspector;
   logger?: FastifyBaseLogger;
   connectorLifecycles?: ConnectorLifecycleOverrides;
   tickIntervalMs?: number;
@@ -64,6 +67,8 @@ export function resolveMaxConcurrentScheduledTasks(
 
 export class TaskScheduler {
   private readonly db: AppDatabase;
+  private readonly storageDir?: string;
+  private readonly dataSourceInspector?: DataSourceInspector;
   private readonly logger?: FastifyBaseLogger;
   private readonly connectorLifecycles?: ConnectorLifecycleOverrides;
   private readonly tickIntervalMs: number;
@@ -77,6 +82,8 @@ export class TaskScheduler {
 
   constructor(options: TaskSchedulerOptions) {
     this.db = options.db;
+    this.storageDir = options.storageDir;
+    this.dataSourceInspector = options.dataSourceInspector;
     this.logger = options.logger;
     this.connectorLifecycles = options.connectorLifecycles;
     this.tickIntervalMs = Math.max(
@@ -199,6 +206,10 @@ export class TaskScheduler {
                 this.db,
                 claimed.taskId,
                 this.connectorLifecycles,
+                {
+                  storageDir: this.storageDir,
+                  dataSourceInspector: this.dataSourceInspector,
+                },
               );
               summary.triggeredCount += 1;
               runningScheduled += 1;
@@ -283,7 +294,10 @@ export class TaskScheduler {
       throw new ScheduleValidationError(spawned.message);
     }
 
-    startTaskExecution(this.db, spawned.taskId, this.connectorLifecycles);
+    startTaskExecution(this.db, spawned.taskId, this.connectorLifecycles, {
+      storageDir: this.storageDir,
+      dataSourceInspector: this.dataSourceInspector,
+    });
     return getScheduleTrigger(this.db, spawned.triggerId)!;
   }
 }

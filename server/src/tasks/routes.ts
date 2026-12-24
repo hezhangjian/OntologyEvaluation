@@ -4,6 +4,7 @@ import type {
   UpdateTaskReq,
 } from '@ontology-evaluation/api/types';
 import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { DataSourceInspector } from '../data-sources/data-source-inspector.js';
 import { ensureDatasetTables } from '../datasets/schema.js';
 import { ensurePlatformTable } from '../platforms/platform-store.js';
 import { ensureReportTable } from '../reports/schema.js';
@@ -30,6 +31,7 @@ import {
 
 export interface TaskRouteOptions {
   connectorLifecycles?: ConnectorLifecycleOverrides;
+  dataSourceInspector?: DataSourceInspector;
 }
 
 const listTasksQuerystringSchema = {
@@ -129,6 +131,10 @@ export async function registerTaskRoutes(
             app.db,
             created.id,
             options.connectorLifecycles,
+            {
+              storageDir: app.storageDir,
+              dataSourceInspector: options.dataSourceInspector,
+            },
           );
           return reply.code(201).send(started);
         }
@@ -183,6 +189,10 @@ export async function registerTaskRoutes(
           app.db,
           request.params.taskId,
           options.connectorLifecycles,
+          {
+            storageDir: app.storageDir,
+            dataSourceInspector: options.dataSourceInspector,
+          },
         );
       } catch (error) {
         return handleTaskError(error, reply);

@@ -1,22 +1,30 @@
-import type {
-  ConnectorId,
-  Task,
-  TaskStageKey,
+import {
+  ReportSourceType,
+  type ConnectorId,
+  type Report,
+  type Task,
+  type TaskStageKey,
 } from '@ontology-evaluation/api/types';
 import { getConnectorDefinition } from '../connectors/registry.js';
 import {
   ConnectorNotImplementedError,
+  type ConnectorBuildResult,
   type ConnectorLifecycle,
 } from '../connectors/sdk.js';
+import type { DataSourceInspector } from '../data-sources/data-source-inspector.js';
 import { getDataset } from '../datasets/dataset-store.js';
+import { listAllDatasetQaPairs } from '../datasets/qa-pair-store.js';
 import type { AppDatabase } from '../db/index.js';
 import { getStoredPlatform } from '../platforms/platform-store.js';
-import { createReport } from '../reports/report-store.js';
+import { createDirectReport, createReport } from '../reports/report-store.js';
+import { isLlmConfiguredForJudge } from '../settings/judge-store.js';
+import { readStoredLlmSettings } from '../settings/llm-store.js';
 import {
   TaskConflictError,
   TaskNotFoundError,
   TaskValidationError,
 } from './errors.js';
+import { evaluateCompetencyQuestionsWithOntology } from './ontology-qa-evaluator.js';
 import {
   completeTaskRecord,
   deleteTaskRecord,
@@ -31,6 +39,30 @@ import {
 export type ConnectorLifecycleOverrides = Partial<
   Record<ConnectorId, ConnectorLifecycle>
 >;
+
+export interface StartTaskExecutionOptions {
+  storageDir?: string;
+  dataSourceInspector?: DataSourceInspector;
+  fetchImpl?: typeof globalThis.fetch;
+}
+
+function normalizeBuildResult(raw: unknown): ConnectorBuildResult {
+  if (!raw || typeof raw !== 'object') {
+    return {};
+  }
+  const obj = raw as Record<string, unknown>;
+  return {
+    ...(typeof obj.ontologyFileName === 'string' && obj.ontologyFileName.trim()
+      ? { ontologyFileName: obj.ontologyFileName.trim() }
+      : {}),
+    ...(typeof obj.ontologyText === 'string' && obj.ontologyText.trim()
+      ? { ontologyText: obj.ontologyText }
+      : {}),
+    ...(typeof obj.modelingSummary === 'string' && obj.modelingSummary.trim()
+      ? { modelingSummary: obj.modelingSummary.trim() }
+      : {}),
+  };
+}
 
 const activeControllers = new WeakMap<
   AppDatabase,
@@ -104,6 +136,7 @@ export function startTaskExecution(
   db: AppDatabase,
   taskId: string,
   connectorLifecycles?: ConnectorLifecycleOverrides,
+  options?: StartTaskExecutionOptions,
 ): Task {
   const existing = getTaskRow(db, taskId);
   if (!existing) {
@@ -156,6 +189,10 @@ export function startTaskExecution(
     platformId: plat.id,
     config: plat.config,
     signal: controller.signal,
+    db,
+    storageDir: options?.storageDir,
+    dataSourceInspector: options?.dataSourceInspector,
+    fetchImpl: options?.fetchImpl,
     reportProgress: (detail: string) => {
       if (!isTaskStillRunning(db, taskId, controller.signal)) {
         return;
@@ -206,7 +243,8 @@ export function startTaskExecution(
         nextCurrentStage: 'modeling',
       });
 
-      await buildOntology(makeContext('modeling'));
+      const rawBuildResult = await buildOntology(makeContext('modeling'));
+      const buildResult = normalizeBuildResult(rawBuildResult);
 
       if (!isTaskStillRunning(db, taskId, controller.signal)) {
         return;
@@ -224,6 +262,7 @@ export function startTaskExecution(
 
       activeStage = 'evaluate';
       activeStageStartedAtMs = Date.now();
+      const evalCtx = makeContext('evaluate');
       updateTaskStageRecord(db, {
         taskId,
         stageKey: 'evaluate',
@@ -237,15 +276,70 @@ export function startTaskExecution(
         return;
       }
 
-      const createdReport = createReport(db, {
-        name: freshTask.name,
-        evaluationName: freshTask.name,
-        platformId: plat.id,
-        platformName: plat.name,
-        connectorId,
-        datasetId: ds.id!,
-        datasetName: ds.name ?? ds.id!,
-      });
+      const qaPairs = listAllDatasetQaPairs(db, ds.id!);
+      const systemLlm = readStoredLlmSettings(db);
+      let createdReport: Report;
+
+      if (
+        buildResult.ontologyText &&
+        qaPairs.length > 0 &&
+        isLlmConfiguredForJudge(systemLlm)
+      ) {
+        evalCtx.reportProgress(
+          `Evaluating ${qaPairs.length} competency question(s) against generated ontology...`,
+        );
+        const items = await evaluateCompetencyQuestionsWithOntology({
+          qaPairs,
+          ontologyText: buildResult.ontologyText,
+          llmConfig: systemLlm,
+          signal: controller.signal,
+          fetchImpl: options?.fetchImpl,
+          onProgress: (done, total) => {
+            evalCtx.reportProgress(
+              `Evaluated ${done}/${total} competency question(s)...`,
+            );
+          },
+        });
+
+        if (!isTaskStillRunning(db, taskId, controller.signal)) {
+          return;
+        }
+
+        evalCtx.reportProgress('Grading answers and archiving report...');
+        createdReport = await createDirectReport(
+          db,
+          {
+            name: freshTask.name,
+            evaluationName: freshTask.name,
+            platformId: plat.id,
+            platformName: plat.name,
+            connectorId,
+            datasetId: ds.id!,
+            datasetName: ds.name ?? ds.id!,
+            modelingSummary: buildResult.modelingSummary,
+            ontologyFileName: buildResult.ontologyFileName,
+            ontologyText: buildResult.ontologyText,
+            items,
+          },
+          {
+            sourceType: ReportSourceType.evaluation,
+            fetchImpl: options?.fetchImpl,
+          },
+        );
+      } else {
+        createdReport = createReport(db, {
+          name: freshTask.name,
+          evaluationName: freshTask.name,
+          platformId: plat.id,
+          platformName: plat.name,
+          connectorId,
+          datasetId: ds.id!,
+          datasetName: ds.name ?? ds.id!,
+          modelingSummary: buildResult.modelingSummary,
+          ontologyFileName: buildResult.ontologyFileName,
+          ontologyText: buildResult.ontologyText,
+        });
+      }
 
       if (!isTaskStillRunning(db, taskId, controller.signal)) {
         return;
