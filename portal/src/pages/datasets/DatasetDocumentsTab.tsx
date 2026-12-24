@@ -27,11 +27,13 @@ const PAGE_SIZE = 50;
 
 interface DatasetDocumentsTabProps {
   datasetId: string;
+  refreshSeq?: number;
   onChanged: () => void;
 }
 
 export function DatasetDocumentsTab({
   datasetId,
+  refreshSeq = 0,
   onChanged,
 }: DatasetDocumentsTabProps) {
   const { t, i18n } = useTranslation();
@@ -78,7 +80,7 @@ export function DatasetDocumentsTab({
 
   useEffect(() => {
     void loadDocuments(offset);
-  }, [loadDocuments, offset]);
+  }, [loadDocuments, offset, refreshSeq]);
 
   const handleUploadFiles = async (files: File[]) => {
     if (files.length === 0 || uploading) {

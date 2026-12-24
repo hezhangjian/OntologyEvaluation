@@ -1,6 +1,8 @@
 import { ApiError } from "@ontology-evaluation/api/client";
 import type { DatasetQaPair } from "@ontology-evaluation/api/types";
 
+const ONTOLOGY_INSPECTABLE_RE =
+  /\.(ttl|n3|nt|owl|rdf|xml|jsonld|json|sql|ddl)$/i;
 export function extractDatasetApiError(
   error: unknown,
   fallback: string,
@@ -47,6 +49,13 @@ export function formatTimestamp(iso?: string, locale?: string): string {
   }).format(date);
 }
 
+export function isOntologyInspectableDocument(fileName?: string): boolean {
+  return ONTOLOGY_INSPECTABLE_RE.test(fileName ?? "");
+}
+
+export function isCsvDocument(fileName?: string): boolean {
+  return /\.csv$/i.test(fileName ?? "");
+}
 function escapeCsvCell(value: string): string {
   if (/[",\r\n]/.test(value)) {
     return `"${value.replace(/"/g, '""')}"`;
@@ -55,22 +64,60 @@ function escapeCsvCell(value: string): string {
 }
 
 export function serializeQaPairsCsv(items: readonly DatasetQaPair[]): string {
-  const lines = ["question,answer"];
+  const hasMetadata = items.some(
+    (item) =>
+      Boolean(item.category) ||
+      Boolean(item.difficulty) ||
+      Boolean(item.tags && item.tags.length > 0) ||
+      Boolean(item.gradingRubric),
+  );
+
+  if (!hasMetadata) {
+    const lines = ["question,answer"];
+    for (const item of items) {
+      lines.push(
+        `${escapeCsvCell(item.question ?? "")},${escapeCsvCell(item.answer ?? "")}`,
+      );
+    }
+    return `${lines.join("\n")}\n`;
+  }
+
+  const lines = ["question,answer,category,difficulty,tags,gradingRubric"];
   for (const item of items) {
     lines.push(
-      `${escapeCsvCell(item.question ?? "")},${escapeCsvCell(item.answer ?? "")}`,
+      [
+        escapeCsvCell(item.question ?? ""),
+        escapeCsvCell(item.answer ?? ""),
+        escapeCsvCell(item.category ?? ""),
+        escapeCsvCell(item.difficulty ?? ""),
+        escapeCsvCell((item.tags ?? []).join(";")),
+        escapeCsvCell(item.gradingRubric ?? ""),
+      ].join(","),
     );
   }
   return `${lines.join("\n")}\n`;
 }
 
 export function serializeQaPairsJsonl(items: readonly DatasetQaPair[]): string {
-  const lines = items.map((item) =>
-    JSON.stringify({
+  const lines = items.map((item) => {
+    const record: Record<string, unknown> = {
       question: item.question ?? "",
       answer: item.answer ?? "",
-    }),
-  );
+    };
+    if (item.category) {
+      record.category = item.category;
+    }
+    if (item.difficulty) {
+      record.difficulty = item.difficulty;
+    }
+    if (item.tags && item.tags.length > 0) {
+      record.tags = item.tags;
+    }
+    if (item.gradingRubric) {
+      record.gradingRubric = item.gradingRubric;
+    }
+    return JSON.stringify(record);
+  });
   return lines.length > 0 ? `${lines.join("\n")}\n` : "";
 }
 

@@ -1,3 +1,4 @@
+import type { QaPairDifficulty } from '@ontology-evaluation/api/types';
 import {
   index,
   integer,
@@ -10,6 +11,15 @@ import {
   ensureDataSourceTable,
 } from '../data-sources/data-source-store.js';
 import type { AppDatabase } from '../db/index.js';
+
+export interface StoredSnapshotQaPair {
+  question: string;
+  answer: string;
+  category: string;
+  difficulty: QaPairDifficulty | '';
+  tags: string[];
+  gradingRubric: string;
+}
 
 export const dataset = sqliteTable(
   'dataset',
@@ -90,13 +100,50 @@ export const datasetQaPair = sqliteTable(
     datasetId: text('dataset_id')
       .notNull()
       .references(() => dataset.id, { onDelete: 'cascade' }),
+    sortOrder: integer('sort_order').notNull().default(0),
     question: text('question').notNull(),
     answer: text('answer').notNull(),
+    category: text('category').notNull().default(''),
+    difficulty: text('difficulty').notNull().default(''),
+    tags: text('tags', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    gradingRubric: text('grading_rubric').notNull().default(''),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },
   (table) => [
-    index('idx_dataset_qa_pair_dataset_id_created_at_id').on(
+    index('idx_dataset_qa_pair_dataset_id_sort_order_created_at_id').on(
+      table.datasetId,
+      table.sortOrder,
+      table.createdAt,
+      table.id,
+    ),
+  ],
+);
+
+export const datasetSnapshot = sqliteTable(
+  'dataset_snapshot',
+  {
+    id: text('id').primaryKey(),
+    datasetId: text('dataset_id')
+      .notNull()
+      .references(() => dataset.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    notes: text('notes').notNull().default(''),
+    documentCount: integer('document_count').notNull().default(0),
+    qaPairCount: integer('qa_pair_count').notNull().default(0),
+    qaPairs: text('qa_pairs', { mode: 'json' })
+      .$type<StoredSnapshotQaPair[]>()
+      .notNull(),
+    documentManifest: text('document_manifest', { mode: 'json' })
+      .$type<string[]>()
+      .notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_dataset_snapshot_dataset_id_created_at_id').on(
       table.datasetId,
       table.createdAt,
       table.id,
@@ -150,12 +197,31 @@ export function ensureDatasetTables(db: AppDatabase): void {
     CREATE TABLE IF NOT EXISTS dataset_qa_pair (
       id TEXT PRIMARY KEY,
       dataset_id TEXT NOT NULL REFERENCES dataset(id) ON DELETE CASCADE,
+      sort_order INTEGER NOT NULL DEFAULT 0,
       question TEXT NOT NULL,
       answer TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT '',
+      difficulty TEXT NOT NULL DEFAULT '',
+      tags TEXT NOT NULL DEFAULT '[]',
+      grading_rubric TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
-    CREATE INDEX IF NOT EXISTS idx_dataset_qa_pair_dataset_id_created_at_id
-      ON dataset_qa_pair (dataset_id, created_at ASC, id ASC);
+    CREATE INDEX IF NOT EXISTS idx_dataset_qa_pair_dataset_id_sort_order_created_at_id
+      ON dataset_qa_pair (dataset_id, sort_order ASC, created_at ASC, id ASC);
+
+    CREATE TABLE IF NOT EXISTS dataset_snapshot (
+      id TEXT PRIMARY KEY,
+      dataset_id TEXT NOT NULL REFERENCES dataset(id) ON DELETE CASCADE,
+      label TEXT NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      document_count INTEGER NOT NULL DEFAULT 0,
+      qa_pair_count INTEGER NOT NULL DEFAULT 0,
+      qa_pairs TEXT NOT NULL,
+      document_manifest TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_dataset_snapshot_dataset_id_created_at_id
+      ON dataset_snapshot (dataset_id, created_at DESC, id DESC);
   `);
 }
