@@ -757,6 +757,61 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
 
+  /api/v1/reports/export:
+    post:
+      tags:
+        - Report
+      operationId: exportReports
+      summary: Export Reports
+      description: Exports selected Reports as a ZIP archive of JSON snapshot files.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportReportsReq"
+      responses:
+        "200":
+          description: ZIP archive of exported Report JSON snapshots.
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/import:
+    post:
+      tags:
+        - Report
+      operationId: importReports
+      summary: Import Reports
+      description: Imports Reports from a JSON snapshot file or a ZIP archive.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Imported Reports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportReportsResp"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
   /api/v1/reports/{reportId}:
     parameters:
       - $ref: "#/components/parameters/ReportId"
@@ -784,6 +839,25 @@ paths:
       responses:
         "204":
           description: Deleted Report.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/{reportId}/export:
+    parameters:
+      - $ref: "#/components/parameters/ReportId"
+    get:
+      tags:
+        - Report
+      operationId: exportReport
+      summary: Export a Report
+      description: Exports a Report as a JSON snapshot.
+      responses:
+        "200":
+          description: Exported Report JSON snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSnapshot"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -2164,6 +2238,42 @@ components:
           type: integer
         offset:
           type: integer
+
+    ReportSnapshot:
+      type: object
+      properties:
+        format:
+          type: string
+        schemaVersion:
+          type: integer
+        exportedAt:
+          type: string
+        report:
+          $ref: "#/components/schemas/Report"
+
+    ExportReportsReq:
+      type: object
+      required:
+        - reportIds
+      properties:
+        reportIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: string
+            minLength: 1
+            maxLength: 32
+
+    ImportReportsResp:
+      type: object
+      properties:
+        importedCount:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Report"
 
     TaskStatus:
       type: string

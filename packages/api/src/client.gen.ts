@@ -25,8 +25,11 @@ import type {
   DatasetTable,
   DatasetTableList,
   DatasetTablePage,
+  ExportReportsReq,
   ImportDatasetQaPairsBody,
   ImportDatasetQaPairsResp,
+  ImportReportsBody,
+  ImportReportsResp,
   ListConnectorsParams,
   ListDataSourcesParams,
   ListDatasetDocumentsParams,
@@ -46,6 +49,7 @@ import type {
   PreviewScheduleReq,
   Report,
   ReportPage,
+  ReportSnapshot,
   Schedule,
   SchedulePage,
   SchedulePreview,
@@ -1063,6 +1067,56 @@ export const createReport = async (createReportReq: CreateReportReq, options?: P
 
 
 
+export const getExportReportsUrl = () => {
+
+
+
+
+  return `/api/v1/reports/export`
+}
+
+/**
+ * Exports selected Reports as a ZIP archive of JSON snapshot files.
+ * @summary Export Reports
+ */
+export const exportReports = async (exportReportsReq: ExportReportsReq, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getExportReportsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', exportReportsReq, options?.headers)
+  }
+);}
+
+
+
+export const getImportReportsUrl = () => {
+
+
+
+
+  return `/api/v1/reports/import`
+}
+
+/**
+ * Imports Reports from a JSON snapshot file or a ZIP archive.
+ * @summary Import Reports
+ */
+export const importReports = async (importReportsBody: ImportReportsBody, options?: Parameters<typeof apiFetch>[1]): Promise<ImportReportsResp> => {
+    const formData = new FormData();
+formData.append(`file`, importReportsBody.file);
+
+  return apiFetch<ImportReportsResp>(getImportReportsUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
 export const getGetReportUrl = (reportId: string,) => {
 
 
@@ -1106,6 +1160,31 @@ export const deleteReport = async (reportId: string, options?: Parameters<typeof
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getExportReportUrl = (reportId: string,) => {
+
+
+
+
+  return `/api/v1/reports/${reportId}/export`
+}
+
+/**
+ * Exports a Report as a JSON snapshot.
+ * @summary Export a Report
+ */
+export const exportReport = async (reportId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ReportSnapshot> => {
+
+  return apiFetch<ReportSnapshot>(getExportReportUrl(reportId),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

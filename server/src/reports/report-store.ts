@@ -4,11 +4,16 @@ import type {
   Report,
   ReportPage,
 } from '@ontology-evaluation/api/types';
-import { count, desc, eq } from 'drizzle-orm';
+import { count, desc, eq, inArray } from 'drizzle-orm';
 import type { AppDatabase } from '../db/index.js';
+import type { ImportedReportSeed } from './report-io.js';
 import { report } from './schema.js';
 
 type ReportRow = typeof report.$inferSelect;
+
+function generateReportId(): string {
+  return `rpt_${randomBytes(6).toString('hex')}`;
+}
 
 function toPublicReport(row: ReportRow): Report {
   const result: Report = {
@@ -54,8 +59,24 @@ export function getReport(db: AppDatabase, id: string): Report | null {
   return row ? toPublicReport(row) : null;
 }
 
+export function getReportsByIds(
+  db: AppDatabase,
+  ids: readonly string[],
+): Map<string, Report> {
+  const result = new Map<string, Report>();
+  if (ids.length === 0) {
+    return result;
+  }
+
+  const rows = db.select().from(report).where(inArray(report.id, [...ids])).all();
+  for (const row of rows) {
+    result.set(row.id, toPublicReport(row));
+  }
+  return result;
+}
+
 export function createReport(db: AppDatabase, req: CreateReportReq): Report {
-  const id = `rpt_${randomBytes(6).toString('hex')}`;
+  const id = generateReportId();
   const name = req.name.trim();
   const evaluationName = (req.evaluationName ?? '').trim();
   const platformId = req.platformId.trim();
@@ -94,6 +115,54 @@ export function createReport(db: AppDatabase, req: CreateReportReq): Report {
     created.connectorId = connectorId;
   }
   return created;
+}
+
+export function importReportsBatch(
+  db: AppDatabase,
+  seeds: readonly ImportedReportSeed[],
+): Report[] {
+  const now = new Date().toISOString();
+
+  return db.transaction((tx) => {
+    const createdItems: Report[] = [];
+
+    for (const seed of seeds) {
+      const id = generateReportId();
+      const createdAt = seed.createdAt ?? now;
+
+      tx.insert(report)
+        .values({
+          id,
+          name: seed.name,
+          evaluationName: seed.evaluationName,
+          platformId: seed.platformId,
+          platformName: seed.platformName,
+          connectorId: seed.connectorId,
+          datasetId: seed.datasetId,
+          datasetName: seed.datasetName,
+          createdAt,
+          updatedAt: now,
+        })
+        .run();
+
+      const item: Report = {
+        id,
+        name: seed.name,
+        evaluationName: seed.evaluationName,
+        platformId: seed.platformId,
+        platformName: seed.platformName,
+        datasetId: seed.datasetId,
+        datasetName: seed.datasetName,
+        createdAt,
+      };
+      if (seed.connectorId) {
+        item.connectorId = seed.connectorId;
+      }
+      createdItems.push(item);
+    }
+
+    return createdItems;
+  });
 }
 
 export function deleteReport(db: AppDatabase, id: string): boolean {

@@ -652,6 +652,28 @@ export interface ReportPage {
   offset?: number;
 }
 
+export interface ReportSnapshot {
+  format?: string;
+  schemaVersion?: number;
+  exportedAt?: string;
+  report?: Report;
+}
+
+export interface ExportReportsReq {
+  /**
+     * @minItems 1
+     * @maxItems 200
+     * @items.minLength 1
+     * @items.maxLength 32
+     */
+  reportIds: string[];
+}
+
+export interface ImportReportsResp {
+  importedCount?: number;
+  items?: Report[];
+}
+
 export type TaskStatus = typeof TaskStatus[keyof typeof TaskStatus];
 
 
@@ -1087,6 +1109,10 @@ export type ListReportsParams = {
   limit?: LimitParameter;
   /** @minimum 0 */
   offset?: OffsetParameter;
+};
+
+export type ImportReportsBody = {
+  file: Blob | File;
 };
 
 export type ListTasksParams = {
