@@ -1,10 +1,11 @@
-import { useState } from "react";
-import { Cpu, type LucideIcon } from "lucide-react";
+import { Cpu, Scale, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router";
+import { JudgeSettingsPanel } from "./JudgeSettingsPanel";
 import { LlmSettingsPanel } from "./LlmSettingsPanel";
 import "./SettingsPage.css";
 
-type SettingsCategoryKey = "llm";
+type SettingsCategoryKey = "llm" | "judge";
 
 interface SettingsCategory {
   icon: LucideIcon;
@@ -16,12 +17,26 @@ const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
     icon: Cpu,
     key: "llm",
   },
+  {
+    icon: Scale,
+    key: "judge",
+  },
 ];
 
 export function SettingsPage() {
   const { t } = useTranslation();
-  const [activeCategory, setActiveCategory] =
-    useState<SettingsCategoryKey>("llm");
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+
+  const activeCategory: SettingsCategoryKey = pathname.endsWith("/judge")
+    ? "judge"
+    : "llm";
+
+  const selectCategory = (key: SettingsCategoryKey) => {
+    navigate(`/settings/${key}`, {
+      replace: true,
+    });
+  };
 
   return (
     <div className="settings-page">
@@ -41,7 +56,7 @@ export function SettingsPage() {
                   isActive ? "settings-nav-item is-active" : "settings-nav-item"
                 }
                 key={category.key}
-                onClick={() => setActiveCategory(category.key)}
+                onClick={() => selectCategory(category.key)}
                 type="button"
               >
                 <Icon aria-hidden="true" size={16} />
@@ -53,6 +68,11 @@ export function SettingsPage() {
 
         <div className="settings-content">
           {activeCategory === "llm" && <LlmSettingsPanel />}
+          {activeCategory === "judge" && (
+            <JudgeSettingsPanel
+              onConfigureLlm={() => selectCategory("llm")}
+            />
+          )}
         </div>
       </div>
     </div>
