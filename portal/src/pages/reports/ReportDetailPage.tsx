@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ApiError,
   deleteReport,
+  exportReport,
   getReport,
 } from "@ontology-evaluation/api/client";
 import type { Report } from "@ontology-evaluation/api/types";
@@ -9,6 +10,7 @@ import {
   ArrowLeft,
   Clock,
   Database,
+  Download,
   FileCheck,
   Server,
   Trash2,
@@ -17,20 +19,13 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 import { usePageBreadcrumbs } from "@/components/app-header/BreadcrumbContext";
 import { formatTimestamp } from "@/pages/datasets/dataset-utils";
+import {
+  buildReportExportFileName,
+  extractReportApiError,
+  serializeReportSnapshotJson,
+  triggerBlobDownload,
+} from "./report-utils";
 import "./ReportsPage.css";
-
-function extractReportApiError(error: unknown, fallback: string): string {
-  if (
-    error instanceof ApiError &&
-    error.data &&
-    typeof error.data === "object" &&
-    "message" in error.data &&
-    typeof error.data.message === "string"
-  ) {
-    return error.data.message;
-  }
-  return fallback;
-}
 
 export function ReportDetailPage() {
   const { reportId = "" } = useParams();
@@ -40,6 +35,7 @@ export function ReportDetailPage() {
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const breadcrumbs = useMemo(
@@ -74,6 +70,25 @@ export function ReportDetailPage() {
   useEffect(() => {
     void loadReport();
   }, [loadReport]);
+
+  const handleExportJson = async () => {
+    if (!report?.id || exporting) {
+      return;
+    }
+    setExporting(true);
+    setError(null);
+    try {
+      const snapshot = await exportReport(report.id);
+      const blob = new Blob([serializeReportSnapshotJson(snapshot)], {
+        type: "application/json;charset=utf-8",
+      });
+      triggerBlobDownload(buildReportExportFileName(report), blob);
+    } catch (err) {
+      setError(extractReportApiError(err, t("reports.exportError")));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleDelete = async () => {
     if (
@@ -150,6 +165,19 @@ export function ReportDetailPage() {
             </div>
 
             <div className="report-detail-actions">
+              <button
+                className="reports-btn reports-btn-secondary"
+                disabled={exporting}
+                onClick={() => void handleExportJson()}
+                type="button"
+              >
+                <Download aria-hidden="true" size={14} />
+                <span>
+                  {exporting
+                    ? t("reports.exporting")
+                    : t("reports.exportJsonButton")}
+                </span>
+              </button>
               <button
                 aria-label={t("reports.deleteAction")}
                 className="reports-icon-btn is-danger"
