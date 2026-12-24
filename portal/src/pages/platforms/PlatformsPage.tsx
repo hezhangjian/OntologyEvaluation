@@ -1,18 +1,29 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   ApiError,
+  clonePlatform,
   createPlatform,
   deletePlatform,
   listConnectors,
   listPlatforms,
+  probePlatformConnection,
+  testPlatformConnection,
   updatePlatform,
 } from "@ontology-evaluation/api/client";
 import {
   ConnectorId,
+  LlmProvider,
   type Connector,
   type Platform,
+  type PlatformConnectionResult,
 } from "@ontology-evaluation/api/types";
-import { Pencil, Plus, Server, Trash2, X } from "lucide-react";
+import { Activity, Copy, Pencil, Plus, Server, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Select, type SelectOption } from "@/components/select/Select";
 import {
@@ -29,6 +40,15 @@ interface DataArtsFormValue {
   workspaceId: string;
 }
 
+interface LlmPromptFormValue {
+  provider: LlmProvider;
+  urlApiKey: UrlApiKeyFormValue;
+  model: string;
+  temperature: string;
+  timeoutSeconds: string;
+  systemPrompt: string;
+}
+
 interface PlatformDraft {
   id?: string;
   initialConnectorId: ConnectorSelection;
@@ -38,6 +58,7 @@ interface PlatformDraft {
   autoOntology: UrlApiKeyFormValue;
   dataArts: DataArtsFormValue;
   semantica: UrlApiKeyFormValue;
+  llmPrompt: LlmPromptFormValue;
 }
 
 const DEFAULT_URL_API_KEY_FORM: UrlApiKeyFormValue = {
@@ -54,10 +75,27 @@ const DEFAULT_DATAARTS_FORM: DataArtsFormValue = {
   workspaceId: "",
 };
 
+const DEFAULT_LLM_PROMPT_FORM: LlmPromptFormValue = {
+  provider: LlmProvider["openai-compatible"],
+  urlApiKey: { ...DEFAULT_URL_API_KEY_FORM },
+  model: "",
+  temperature: "0.1",
+  timeoutSeconds: "240",
+  systemPrompt: "",
+};
+
+const LLM_PROVIDER_OPTIONS: readonly SelectOption<LlmProvider>[] = [
+  { label: "OpenAI-Compatible (Doubao / DeepSeek / Qwen)", value: LlmProvider["openai-compatible"] },
+  { label: "OpenAI", value: LlmProvider.openai },
+  { label: "Anthropic", value: LlmProvider.anthropic },
+  { label: "Google Gemini", value: LlmProvider.gemini },
+];
+
 const FALLBACK_CONNECTORS: readonly { id: ConnectorId; name: string }[] = [
   { id: ConnectorId.autoontology, name: "AutoOntology" },
   { id: ConnectorId.dataarts, name: "DataArts" },
   { id: ConnectorId.semantica, name: "Semantica" },
+  { id: ConnectorId["llm-prompt"], name: "LLM Prompt" },
 ];
 
 function isValidHttpUrl(value: string): boolean {
@@ -90,6 +128,11 @@ function resolvePrimaryAddress(platform: Platform): string {
       return platform.dataArtsConfig?.endpoint ?? "";
     case ConnectorId.semantica:
       return platform.semanticaConfig?.baseUrl ?? "";
+    case ConnectorId["llm-prompt"]: {
+      const model = platform.llmPromptConfig?.model ?? "";
+      const baseUrl = platform.llmPromptConfig?.baseUrl ?? "";
+      return model && baseUrl ? `${model} (${baseUrl})` : model || baseUrl;
+    }
     default:
       return "";
   }
@@ -102,8 +145,17 @@ export function PlatformsPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cardTestMap, setCardTestMap] = useState<
+    Record<string, PlatformConnectionResult>
+  >({});
+  const [testingPlatformId, setTestingPlatformId] = useState<string | null>(
+    null,
+  );
   const [draft, setDraft] = useState<PlatformDraft | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [probeResult, setProbeResult] =
+    useState<PlatformConnectionResult | null>(null);
+  const [probing, setProbing] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const connectorNameById = useMemo(() => {
@@ -162,6 +214,7 @@ export function PlatformsPage() {
 
   const openCreate = () => {
     setFormError(null);
+    setProbeResult(null);
     setDraft({
       initialConnectorId: "",
       name: "",
@@ -170,12 +223,17 @@ export function PlatformsPage() {
       autoOntology: { ...DEFAULT_URL_API_KEY_FORM },
       dataArts: { ...DEFAULT_DATAARTS_FORM },
       semantica: { ...DEFAULT_URL_API_KEY_FORM },
+      llmPrompt: {
+        ...DEFAULT_LLM_PROMPT_FORM,
+        urlApiKey: { ...DEFAULT_URL_API_KEY_FORM },
+      },
     });
   };
 
   const openEdit = (platform: Platform) => {
     const connectorId: ConnectorSelection = platform.connectorId ?? "";
     setFormError(null);
+    setProbeResult(null);
     setDraft({
       id: platform.id,
       initialConnectorId: connectorId,
@@ -185,7 +243,9 @@ export function PlatformsPage() {
       autoOntology: {
         baseUrl: platform.autoOntologyConfig?.baseUrl ?? "",
         apiKey: "",
-        apiKeyConfigured: Boolean(platform.autoOntologyConfig?.apiKeyConfigured),
+        apiKeyConfigured: Boolean(
+          platform.autoOntologyConfig?.apiKeyConfigured,
+        ),
         apiKeyMasked: platform.autoOntologyConfig?.apiKeyMasked ?? "",
         clearApiKey: false,
       },
@@ -201,13 +261,91 @@ export function PlatformsPage() {
         apiKeyMasked: platform.semanticaConfig?.apiKeyMasked ?? "",
         clearApiKey: false,
       },
+      llmPrompt: {
+        provider:
+          platform.llmPromptConfig?.provider ??
+          LlmProvider["openai-compatible"],
+        urlApiKey: {
+          baseUrl: platform.llmPromptConfig?.baseUrl ?? "",
+          apiKey: "",
+          apiKeyConfigured: Boolean(
+            platform.llmPromptConfig?.apiKeyConfigured,
+          ),
+          apiKeyMasked: platform.llmPromptConfig?.apiKeyMasked ?? "",
+          clearApiKey: false,
+        },
+        model: platform.llmPromptConfig?.model ?? "",
+        temperature: String(platform.llmPromptConfig?.temperature ?? 0.1),
+        timeoutSeconds: String(platform.llmPromptConfig?.timeoutSeconds ?? 240),
+        systemPrompt: platform.llmPromptConfig?.systemPrompt ?? "",
+      },
     });
   };
 
   const closeModal = () => {
-    if (!saving) {
+    if (!saving && !probing) {
       setDraft(null);
       setFormError(null);
+      setProbeResult(null);
+    }
+  };
+
+  const handleProbeDraft = async () => {
+    if (!draft || draft.connectorId === "") {
+      return;
+    }
+    setFormError(null);
+    setProbeResult(null);
+    setProbing(true);
+    try {
+      if (draft.connectorId === ConnectorId.autoontology) {
+        const res = await probePlatformConnection({
+          platformId: draft.id,
+          connectorId: ConnectorId.autoontology,
+          autoOntologyConfig: {
+            baseUrl: draft.autoOntology.baseUrl.trim(),
+            apiKey: draft.autoOntology.apiKey.trim() || undefined,
+          },
+        });
+        setProbeResult(res);
+      } else if (draft.connectorId === ConnectorId.dataarts) {
+        const res = await probePlatformConnection({
+          platformId: draft.id,
+          connectorId: ConnectorId.dataarts,
+          dataArtsConfig: {
+            endpoint: draft.dataArts.endpoint.trim(),
+            projectId: draft.dataArts.projectId.trim(),
+            workspaceId: draft.dataArts.workspaceId.trim(),
+          },
+        });
+        setProbeResult(res);
+      } else if (draft.connectorId === ConnectorId.semantica) {
+        const res = await probePlatformConnection({
+          platformId: draft.id,
+          connectorId: ConnectorId.semantica,
+          semanticaConfig: {
+            baseUrl: draft.semantica.baseUrl.trim(),
+            apiKey: draft.semantica.apiKey.trim() || undefined,
+          },
+        });
+        setProbeResult(res);
+      } else if (draft.connectorId === ConnectorId["llm-prompt"]) {
+        const res = await probePlatformConnection({
+          platformId: draft.id,
+          connectorId: ConnectorId["llm-prompt"],
+          llmPromptConfig: {
+            provider: draft.llmPrompt.provider,
+            baseUrl: draft.llmPrompt.urlApiKey.baseUrl.trim(),
+            model: draft.llmPrompt.model.trim(),
+            apiKey: draft.llmPrompt.urlApiKey.apiKey.trim() || undefined,
+          },
+        });
+        setProbeResult(res);
+      }
+    } catch (err) {
+      setFormError(extractErrorMessage(err, t("platforms.testConnectionError")));
+    } finally {
+      setProbing(false);
     }
   };
 
@@ -342,46 +480,155 @@ export function PlatformsPage() {
       return;
     }
 
-    const baseUrl = draft.semantica.baseUrl.trim();
-    const apiKey = draft.semantica.apiKey.trim();
-    if (!isValidHttpUrl(baseUrl)) {
-      setFormError(t("platforms.baseUrlInvalid"));
+    if (draft.connectorId === ConnectorId.semantica) {
+      const baseUrl = draft.semantica.baseUrl.trim();
+      const apiKey = draft.semantica.apiKey.trim();
+      if (!isValidHttpUrl(baseUrl)) {
+        setFormError(t("platforms.baseUrlInvalid"));
+        return;
+      }
+
+      setSaving(true);
+      setFormError(null);
+      try {
+        if (draft.id) {
+          await updatePlatform(draft.id, {
+            name,
+            description,
+            connectorId: ConnectorId.semantica,
+            semanticaConfig: {
+              baseUrl,
+              apiKey: draft.semantica.clearApiKey
+                ? undefined
+                : apiKey || undefined,
+              clearApiKey: draft.semantica.clearApiKey || undefined,
+            },
+          });
+        } else {
+          await createPlatform({
+            name,
+            description,
+            connectorId: ConnectorId.semantica,
+            semanticaConfig: {
+              baseUrl,
+              apiKey: apiKey || undefined,
+            },
+          });
+        }
+        setDraft(null);
+        await loadData();
+      } catch (err) {
+        setFormError(extractErrorMessage(err, t("platforms.saveError")));
+      } finally {
+        setSaving(false);
+      }
       return;
     }
 
-    setSaving(true);
-    setFormError(null);
-    try {
-      if (draft.id) {
-        await updatePlatform(draft.id, {
-          name,
-          description,
-          connectorId: ConnectorId.semantica,
-          semanticaConfig: {
-            baseUrl,
-            apiKey: draft.semantica.clearApiKey
-              ? undefined
-              : apiKey || undefined,
-            clearApiKey: draft.semantica.clearApiKey || undefined,
-          },
-        });
-      } else {
-        await createPlatform({
-          name,
-          description,
-          connectorId: ConnectorId.semantica,
-          semanticaConfig: {
-            baseUrl,
-            apiKey: apiKey || undefined,
-          },
-        });
+    if (draft.connectorId === ConnectorId["llm-prompt"]) {
+      const baseUrl = draft.llmPrompt.urlApiKey.baseUrl.trim();
+      const apiKey = draft.llmPrompt.urlApiKey.apiKey.trim();
+      const model = draft.llmPrompt.model.trim();
+      const tempNum = Number(draft.llmPrompt.temperature.trim() || "0.1");
+      const timeoutNum = Number(
+        draft.llmPrompt.timeoutSeconds.trim() || "240",
+      );
+
+      if (!isValidHttpUrl(baseUrl)) {
+        setFormError(t("platforms.baseUrlInvalid"));
+        return;
       }
-      setDraft(null);
+      if (!model) {
+        setFormError(t("platforms.llmModelRequired"));
+        return;
+      }
+      if (!Number.isFinite(tempNum) || tempNum < 0 || tempNum > 2) {
+        setFormError(t("platforms.llmTemperatureInvalid"));
+        return;
+      }
+      if (
+        !Number.isInteger(timeoutNum) ||
+        timeoutNum < 5 ||
+        timeoutNum > 600
+      ) {
+        setFormError(t("platforms.timeoutSecondsInvalid"));
+        return;
+      }
+
+      setSaving(true);
+      setFormError(null);
+      try {
+        if (draft.id) {
+          await updatePlatform(draft.id, {
+            name,
+            description,
+            connectorId: ConnectorId["llm-prompt"],
+            llmPromptConfig: {
+              provider: draft.llmPrompt.provider,
+              baseUrl,
+              model,
+              apiKey: draft.llmPrompt.urlApiKey.clearApiKey
+                ? undefined
+                : apiKey || undefined,
+              clearApiKey: draft.llmPrompt.urlApiKey.clearApiKey || undefined,
+              temperature: tempNum,
+              timeoutSeconds: timeoutNum,
+              systemPrompt: draft.llmPrompt.systemPrompt,
+            },
+          });
+        } else {
+          await createPlatform({
+            name,
+            description,
+            connectorId: ConnectorId["llm-prompt"],
+            llmPromptConfig: {
+              provider: draft.llmPrompt.provider,
+              baseUrl,
+              model,
+              apiKey: apiKey || undefined,
+              temperature: tempNum,
+              timeoutSeconds: timeoutNum,
+              systemPrompt: draft.llmPrompt.systemPrompt || undefined,
+            },
+          });
+        }
+        setDraft(null);
+        await loadData();
+      } catch (err) {
+        setFormError(extractErrorMessage(err, t("platforms.saveError")));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+  };
+
+  const handleTestSaved = async (platform: Platform) => {
+    if (!platform.id) {
+      return;
+    }
+    setTestingPlatformId(platform.id);
+    setError(null);
+    try {
+      const res = await testPlatformConnection(platform.id);
+      setCardTestMap((prev) => ({ ...prev, [platform.id!]: res }));
+    } catch (err) {
+      setError(extractErrorMessage(err, t("platforms.testConnectionError")));
+    } finally {
+      setTestingPlatformId(null);
+    }
+  };
+
+  const handleClone = async (platform: Platform) => {
+    if (!platform.id) {
+      return;
+    }
+    setError(null);
+    try {
+      await clonePlatform(platform.id, {});
       await loadData();
     } catch (err) {
-      setFormError(extractErrorMessage(err, t("platforms.saveError")));
-    } finally {
-      setSaving(false);
+      setError(extractErrorMessage(err, t("platforms.saveError")));
     }
   };
 
@@ -458,6 +705,7 @@ export function PlatformsPage() {
             const subtitle = [connectorTitle, primaryAddress]
               .filter(Boolean)
               .join(" · ");
+            const testInfo = platform.id ? cardTestMap[platform.id] : undefined;
 
             return (
               <li className="platform-card" key={platform.id}>
@@ -484,6 +732,27 @@ export function PlatformsPage() {
                     </div>
                   </div>
                   <div className="platform-card-actions">
+                    {platform.connectorId && (
+                      <button
+                        aria-label={t("platforms.testConnectionAction")}
+                        className="platforms-icon-btn"
+                        disabled={testingPlatformId === platform.id}
+                        onClick={() => void handleTestSaved(platform)}
+                        title={t("platforms.testConnectionAction")}
+                        type="button"
+                      >
+                        <Activity aria-hidden="true" size={14} />
+                      </button>
+                    )}
+                    <button
+                      aria-label={t("platforms.cloneAction")}
+                      className="platforms-icon-btn"
+                      onClick={() => void handleClone(platform)}
+                      title={t("platforms.cloneAction")}
+                      type="button"
+                    >
+                      <Copy aria-hidden="true" size={14} />
+                    </button>
                     <button
                       aria-label={t("platforms.editAction")}
                       className="platforms-icon-btn"
@@ -514,6 +783,18 @@ export function PlatformsPage() {
                 >
                   {platform.description || t("platforms.noDescription")}
                 </p>
+
+                {testInfo && (
+                  <div
+                    className={
+                      testInfo.ok
+                        ? "platforms-probe-status"
+                        : "platforms-probe-status is-error"
+                    }
+                  >
+                    {testInfo.message}
+                  </div>
+                )}
               </li>
             );
           })}
@@ -541,7 +822,7 @@ export function PlatformsPage() {
               <button
                 aria-label={t("platforms.cancel")}
                 className="platforms-icon-btn"
-                disabled={saving}
+                disabled={saving || probing}
                 onClick={closeModal}
                 type="button"
               >
@@ -603,6 +884,7 @@ export function PlatformsPage() {
                     id="platform-connector-select"
                     onChange={(nextConnectorId) => {
                       setFormError(null);
+                      setProbeResult(null);
                       setDraft({ ...draft, connectorId: nextConnectorId });
                     }}
                     options={connectorOptions}
@@ -694,7 +976,9 @@ export function PlatformsPage() {
                                   },
                                 })
                               }
-                              placeholder={t("platforms.workspaceIdPlaceholder")}
+                              placeholder={t(
+                                "platforms.workspaceIdPlaceholder",
+                              )}
                               required
                               value={draft.dataArts.workspaceId}
                             />
@@ -714,14 +998,178 @@ export function PlatformsPage() {
                         value={draft.semantica}
                       />
                     )}
+
+                    {draft.connectorId === ConnectorId["llm-prompt"] && (
+                      <>
+                        <div className="platforms-field">
+                          <label
+                            className="platforms-label"
+                            htmlFor="platform-llm-provider-select"
+                          >
+                            {t("platforms.llmProviderLabel")}
+                          </label>
+                          <Select
+                            disabled={saving}
+                            id="platform-llm-provider-select"
+                            onChange={(provider) =>
+                              setDraft({
+                                ...draft,
+                                llmPrompt: { ...draft.llmPrompt, provider },
+                              })
+                            }
+                            options={LLM_PROVIDER_OPTIONS}
+                            value={draft.llmPrompt.provider}
+                          />
+                        </div>
+
+                        <UrlApiKeyConfigFields
+                          baseUrlPlaceholder="https://ark.cn-beijing.volces.com/api/v3"
+                          disabled={saving}
+                          idPrefix="llm-prompt"
+                          onChange={(urlApiKey) =>
+                            setDraft({
+                              ...draft,
+                              llmPrompt: { ...draft.llmPrompt, urlApiKey },
+                            })
+                          }
+                          value={draft.llmPrompt.urlApiKey}
+                        />
+
+                        <label className="platforms-field">
+                          <span className="platforms-label">
+                            {t("platforms.llmModelLabel")}
+                          </span>
+                          <input
+                            autoComplete="off"
+                            className="platforms-input"
+                            disabled={saving}
+                            maxLength={128}
+                            onChange={(event) =>
+                              setDraft({
+                                ...draft,
+                                llmPrompt: {
+                                  ...draft.llmPrompt,
+                                  model: event.target.value,
+                                },
+                              })
+                            }
+                            placeholder={t("platforms.llmModelPlaceholder")}
+                            required
+                            value={draft.llmPrompt.model}
+                          />
+                        </label>
+
+                        <div className="platforms-field-row">
+                          <label className="platforms-field">
+                            <span className="platforms-label">
+                              {t("platforms.llmTemperatureLabel")}
+                            </span>
+                            <input
+                              className="platforms-input"
+                              disabled={saving}
+                              max={2}
+                              min={0}
+                              onChange={(event) =>
+                                setDraft({
+                                  ...draft,
+                                  llmPrompt: {
+                                    ...draft.llmPrompt,
+                                    temperature: event.target.value,
+                                  },
+                                })
+                              }
+                              step="0.1"
+                              type="number"
+                              value={draft.llmPrompt.temperature}
+                            />
+                          </label>
+
+                          <label className="platforms-field">
+                            <span className="platforms-label">
+                              {t("platforms.timeoutSecondsLabel")}
+                            </span>
+                            <input
+                              className="platforms-input"
+                              disabled={saving}
+                              max={600}
+                              min={5}
+                              onChange={(event) =>
+                                setDraft({
+                                  ...draft,
+                                  llmPrompt: {
+                                    ...draft.llmPrompt,
+                                    timeoutSeconds: event.target.value,
+                                  },
+                                })
+                              }
+                              step="1"
+                              type="number"
+                              value={draft.llmPrompt.timeoutSeconds}
+                            />
+                          </label>
+                        </div>
+
+                        <label className="platforms-field">
+                          <span className="platforms-label">
+                            {t("platforms.llmSystemPromptLabel")}
+                          </span>
+                          <textarea
+                            className="platforms-textarea"
+                            disabled={saving}
+                            maxLength={16384}
+                            onChange={(event) =>
+                              setDraft({
+                                ...draft,
+                                llmPrompt: {
+                                  ...draft.llmPrompt,
+                                  systemPrompt: event.target.value,
+                                },
+                              })
+                            }
+                            placeholder={t(
+                              "platforms.llmSystemPromptPlaceholder",
+                            )}
+                            rows={4}
+                            value={draft.llmPrompt.systemPrompt}
+                          />
+                        </label>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
 
+              {probeResult && (
+                <div
+                  className={
+                    probeResult.ok
+                      ? "platforms-probe-status"
+                      : "platforms-probe-status is-error"
+                  }
+                >
+                  {probeResult.message}
+                </div>
+              )}
+
               <div className="platforms-modal-actions">
+                {draft.connectorId !== "" && (
+                  <button
+                    className="platforms-btn platforms-btn-secondary"
+                    disabled={saving || probing}
+                    onClick={() => void handleProbeDraft()}
+                    type="button"
+                  >
+                    <Activity aria-hidden="true" size={14} />
+                    <span>
+                      {probing
+                        ? t("platforms.testingConnection")
+                        : t("platforms.testConnectionAction")}
+                    </span>
+                  </button>
+                )}
                 <button
                   className="platforms-btn platforms-btn-secondary"
-                  disabled={saving}
+                  disabled={saving || probing}
                   onClick={closeModal}
                   type="button"
                 >
@@ -729,7 +1177,7 @@ export function PlatformsPage() {
                 </button>
                 <button
                   className="platforms-btn platforms-btn-primary"
-                  disabled={saving}
+                  disabled={saving || probing}
                   type="submit"
                 >
                   {saving ? t("platforms.saving") : t("platforms.save")}
