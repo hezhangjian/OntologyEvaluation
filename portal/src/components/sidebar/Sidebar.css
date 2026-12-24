@@ -178,3 +178,38 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.sidebar-mobile-backdrop {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 55;
+    width: var(--sidebar-width);
+    transform: translateX(-100%);
+    transition: transform 180ms ease;
+    box-shadow: 4px 0 24px rgb(0 0 0 / 18%);
+  }
+
+  .sidebar.is-collapsed {
+    width: var(--sidebar-width);
+    cursor: default;
+  }
+
+  .sidebar.is-mobile-open {
+    transform: translateX(0);
+  }
+
+  .sidebar-mobile-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgb(15 23 42 / 45%);
+  }
+}
