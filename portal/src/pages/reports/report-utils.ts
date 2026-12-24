@@ -67,3 +67,55 @@ export function triggerBlobDownload(fileName: string, blob: Blob): void {
   anchor.remove();
   URL.revokeObjectURL(url);
 }
+
+export function parseCompareReportIds(rawIdsParam: string | null): string[] {
+  if (!rawIdsParam) {
+    return [];
+  }
+  const uniqueIds: string[] = [];
+  const seen = new Set<string>();
+  for (const part of rawIdsParam.split(",")) {
+    const trimmed = part.trim();
+    if (trimmed && !seen.has(trimmed)) {
+      seen.add(trimmed);
+      uniqueIds.push(trimmed);
+    }
+  }
+  return uniqueIds;
+}
+
+export function buildReportComparePath(reportIds: readonly string[]): string {
+  const uniqueIds = parseCompareReportIds(reportIds.join(","));
+  if (uniqueIds.length === 0) {
+    return "/reports/compare";
+  }
+  const encoded = uniqueIds.map((id) => encodeURIComponent(id)).join(",");
+  return `/reports/compare?ids=${encoded}`;
+}
+
+export function areRowValuesDifferent(values: readonly string[]): boolean {
+  if (values.length < 2) {
+    return false;
+  }
+  return new Set(values).size > 1;
+}
+
+export function moveArrayItem<T>(
+  items: readonly T[],
+  fromIndex: number,
+  toIndex: number,
+): T[] {
+  if (
+    fromIndex < 0 ||
+    fromIndex >= items.length ||
+    toIndex < 0 ||
+    toIndex >= items.length ||
+    fromIndex === toIndex
+  ) {
+    return [...items];
+  }
+  const next = [...items];
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved!);
+  return next;
+}

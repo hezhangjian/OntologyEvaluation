@@ -9,6 +9,7 @@ import type { Report } from "@ontology-evaluation/api/types";
 import {
   ArrowLeft,
   Clock,
+  Columns3,
   Database,
   Download,
   FileCheck,
@@ -20,6 +21,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { usePageBreadcrumbs } from "@/components/app-header/BreadcrumbContext";
 import { formatTimestamp } from "@/pages/datasets/dataset-utils";
 import {
+  buildReportComparePath,
   buildReportExportFileName,
   extractReportApiError,
   serializeReportSnapshotJson,
@@ -165,6 +167,15 @@ export function ReportDetailPage() {
             </div>
 
             <div className="report-detail-actions">
+              {report.id && (
+                <Link
+                  className="reports-btn reports-btn-secondary"
+                  to={buildReportComparePath([report.id])}
+                >
+                  <Columns3 aria-hidden="true" size={14} />
+                  <span>{t("reports.compareWithOthers")}</span>
+                </Link>
+              )}
               <button
                 className="reports-btn reports-btn-secondary"
                 disabled={exporting}

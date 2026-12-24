@@ -13,6 +13,7 @@ import {
 } from "@ontology-evaluation/api/client";
 import type { ImportReportsResp, Report } from "@ontology-evaluation/api/types";
 import {
+  Columns3,
   Database,
   Download,
   FileArchive,
@@ -29,6 +30,7 @@ import { Select, type SelectOption } from "@/components/select/Select";
 import { formatTimestamp } from "@/pages/datasets/dataset-utils";
 import { ReportImportModal } from "./ReportImportModal";
 import {
+  buildReportComparePath,
   buildReportExportFileName,
   buildReportsArchiveFileName,
   extractReportApiError,
@@ -320,6 +322,22 @@ export function ReportsPage() {
                 type="button"
               >
                 {t("reports.clearSelection")}
+              </button>
+              <button
+                className="reports-btn reports-btn-secondary"
+                disabled={selectedIds.length < 2}
+                onClick={() => navigate(buildReportComparePath(selectedIds))}
+                title={
+                  selectedIds.length < 2
+                    ? t("reports.compareSelectAtLeastTwo")
+                    : undefined
+                }
+                type="button"
+              >
+                <Columns3 aria-hidden="true" size={14} />
+                <span>
+                  {t("reports.compareSelected", { count: selectedIds.length })}
+                </span>
               </button>
               <button
                 className="reports-btn reports-btn-secondary"
