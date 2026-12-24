@@ -15,7 +15,7 @@ tags:
   - name: Platform
     description: Ontology platforms.
   - name: Report
-    description: Evaluation reports.
+    description: Before-vs-after ontology evaluation reports, comparisons, exports, and analytics.
   - name: Task
     description: End-to-end ontology evaluation tasks.
   - name: Schedule
@@ -34,6 +34,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Search"
       responses:
         "200":
           description: Paginated Connectors.
@@ -215,6 +216,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Search"
       responses:
         "200":
           description: Paginated Datasets.
@@ -239,6 +241,52 @@ paths:
       responses:
         "201":
           description: Created Dataset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/datasets/samples:
+    post:
+      tags:
+        - Dataset
+      operationId: createSampleDataset
+      summary: Create a Sample Dataset
+      description: Creates a pre-populated built-in sample Dataset with reference documents and QA pairs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSampleDatasetReq"
+      responses:
+        "201":
+          description: Created sample Dataset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/datasets/imports:
+    post:
+      tags:
+        - Dataset
+      operationId: importDatasetBundle
+      summary: Import a Dataset Bundle
+      description: Creates a Dataset from a portable JSON bundle containing metadata, documents, and QA pairs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatasetBundle"
+      responses:
+        "201":
+          description: Imported Dataset.
           content:
             application/json:
               schema:
@@ -299,6 +347,52 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/datasets/{datasetId}/bundle:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      tags:
+        - Dataset
+      operationId: exportDatasetBundle
+      summary: Export a Dataset Bundle
+      description: Exports Dataset metadata, documents, and QA pairs as a portable JSON bundle.
+      responses:
+        "200":
+          description: Portable Dataset bundle.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetBundle"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/clones:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      tags:
+        - Dataset
+      operationId: cloneDataset
+      summary: Clone a Dataset
+      description: Creates a deep copy of a Dataset including all documents and QA pairs.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CloneDatasetReq"
+      responses:
+        "201":
+          description: Cloned Dataset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/datasets/{datasetId}/documents:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -311,6 +405,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Search"
       responses:
         "200":
           description: Paginated Dataset Documents.
@@ -498,6 +593,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Search"
       responses:
         "200":
           description: Paginated Dataset QA Pairs.
@@ -622,16 +718,204 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/datasets/{datasetId}/qa-pairs/batch-delete:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      tags:
+        - Dataset
+      operationId: batchDeleteDatasetQaPairs
+      summary: Batch Delete Dataset QA Pairs
+      description: Deletes multiple QA Pairs from a Dataset in a single transaction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchDeleteDatasetQaPairsReq"
+      responses:
+        "200":
+          description: Batch delete result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDeleteDatasetQaPairsResp"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/qa-pairs/batch-update:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      tags:
+        - Dataset
+      operationId: batchUpdateDatasetQaPairs
+      summary: Batch Update Dataset QA Pairs
+      description: Updates metadata across multiple Dataset QA Pairs in a single transaction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchUpdateDatasetQaPairsReq"
+      responses:
+        "200":
+          description: Batch update result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchUpdateDatasetQaPairsResp"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/qa-pairs/order:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    put:
+      tags:
+        - Dataset
+      operationId: reorderDatasetQaPairs
+      summary: Reorder Dataset QA Pairs
+      description: Updates sort order for Dataset QA Pairs atomically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderDatasetQaPairsReq"
+      responses:
+        "204":
+          description: Reordered Dataset QA Pairs.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/generated-qa-pairs:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      tags:
+        - Dataset
+      operationId: generateDatasetQaPairs
+      summary: Generate Dataset QA Pairs
+      description: Synthesizes grounded competency QA Pairs from CSV tables and ontology documents in a Dataset.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateDatasetQaPairsReq"
+      responses:
+        "200":
+          description: Generated QA Pair candidates.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateDatasetQaPairsResp"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/snapshots:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      tags:
+        - Dataset
+      operationId: listDatasetSnapshots
+      summary: List Dataset Snapshots
+      description: Lists immutable version snapshots for a Dataset with pagination.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated Dataset Snapshots.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetSnapshotPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags:
+        - Dataset
+      operationId: createDatasetSnapshot
+      summary: Create a Dataset Snapshot
+      description: Captures an immutable snapshot of Dataset QA Pairs and document manifest.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDatasetSnapshotReq"
+      responses:
+        "201":
+          description: Created Dataset Snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetSnapshot"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/snapshots/{snapshotId}:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/SnapshotId"
+    delete:
+      tags:
+        - Dataset
+      operationId: deleteDatasetSnapshot
+      summary: Delete a Dataset Snapshot
+      description: Deletes a Dataset Snapshot.
+      responses:
+        "204":
+          description: Deleted Dataset Snapshot.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/datasets/{datasetId}/snapshots/{snapshotId}/restores:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/SnapshotId"
+    post:
+      tags:
+        - Dataset
+      operationId: restoreDatasetSnapshot
+      summary: Restore a Dataset Snapshot
+      description: Restores Dataset QA Pairs from a saved Dataset Snapshot.
+      responses:
+        "200":
+          description: Restored Dataset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/platforms:
     get:
       tags:
         - Platform
       operationId: listPlatforms
       summary: List Platforms
-      description: Lists Platforms with pagination.
+      description: Lists Platforms with pagination and optional search query.
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Search"
       responses:
         "200":
           description: Paginated Platforms.
@@ -660,6 +944,29 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Platform"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/platforms/connection-probes:
+    post:
+      tags:
+        - Platform
+      operationId: probePlatformConnection
+      summary: Probe a Platform Connection
+      description: Probes connectivity for a connector configuration before saving a Platform.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProbePlatformConnectionReq"
+      responses:
+        "200":
+          description: Connection probe result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformConnectionResult"
         "400":
           $ref: "#/components/responses/BadRequest"
 
@@ -716,148 +1023,49 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /api/v1/reports:
-    get:
+  /api/v1/platforms/{platformId}/connection-tests:
+    parameters:
+      - $ref: "#/components/parameters/PlatformId"
+    post:
       tags:
-        - Report
-      operationId: listReports
-      summary: List Reports
-      description: Lists Reports with pagination.
-      parameters:
-        - $ref: "#/components/parameters/Limit"
-        - $ref: "#/components/parameters/Offset"
+        - Platform
+      operationId: testPlatformConnection
+      summary: Test a Platform Connection
+      description: Tests connectivity of a saved Platform through its bound Connector.
       responses:
         "200":
-          description: Paginated Reports.
+          description: Connection test result.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ReportPage"
-        "400":
-          $ref: "#/components/responses/BadRequest"
+                $ref: "#/components/schemas/PlatformConnectionResult"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/platforms/{platformId}/clones:
+    parameters:
+      - $ref: "#/components/parameters/PlatformId"
     post:
       tags:
-        - Report
-      operationId: createReport
-      summary: Create a Report
-      description: Creates a Report.
+        - Platform
+      operationId: clonePlatform
+      summary: Clone a Platform
+      description: Creates a copy of a Platform including its bound Connector configuration.
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateReportReq"
+              $ref: "#/components/schemas/ClonePlatformReq"
       responses:
         "201":
-          description: Created Report.
+          description: Cloned Platform.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Report"
+                $ref: "#/components/schemas/Platform"
         "400":
           $ref: "#/components/responses/BadRequest"
-
-  /api/v1/reports/export:
-    post:
-      tags:
-        - Report
-      operationId: exportReports
-      summary: Export Reports
-      description: Exports selected Reports as a ZIP archive of JSON snapshot files.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ExportReportsReq"
-      responses:
-        "200":
-          description: ZIP archive of exported Report JSON snapshots.
-          content:
-            application/zip:
-              schema:
-                type: string
-                format: binary
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
-  /api/v1/reports/import:
-    post:
-      tags:
-        - Report
-      operationId: importReports
-      summary: Import Reports
-      description: Imports Reports from a JSON snapshot file or a ZIP archive.
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required:
-                - file
-              properties:
-                file:
-                  type: string
-                  format: binary
-      responses:
-        "201":
-          description: Imported Reports.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ImportReportsResp"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-
-  /api/v1/reports/{reportId}:
-    parameters:
-      - $ref: "#/components/parameters/ReportId"
-    get:
-      tags:
-        - Report
-      operationId: getReport
-      summary: Get a Report
-      description: Gets a Report.
-      responses:
-        "200":
-          description: Report.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Report"
-        "404":
-          $ref: "#/components/responses/NotFound"
-    delete:
-      tags:
-        - Report
-      operationId: deleteReport
-      summary: Delete a Report
-      description: Deletes a Report.
-      responses:
-        "204":
-          description: Deleted Report.
-        "404":
-          $ref: "#/components/responses/NotFound"
-
-  /api/v1/reports/{reportId}/export:
-    parameters:
-      - $ref: "#/components/parameters/ReportId"
-    get:
-      tags:
-        - Report
-      operationId: exportReport
-      summary: Export a Report
-      description: Exports a Report as a JSON snapshot.
-      responses:
-        "200":
-          description: Exported Report JSON snapshot.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ReportSnapshot"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -1251,6 +1459,401 @@ paths:
         "502":
           $ref: "#/components/responses/BadGateway"
 
+  /api/v1/settings/judge:
+    get:
+      tags:
+        - Setting
+      operationId: getJudgeSettings
+      summary: Get Judge Settings
+      description: Gets the semantic LLM-as-Judge grading settings.
+      responses:
+        "200":
+          description: Judge settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeSettings"
+    put:
+      tags:
+        - Setting
+      operationId: updateJudgeSettings
+      summary: Update Judge Settings
+      description: Updates the semantic LLM-as-Judge grading settings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateJudgeSettingsReq"
+      responses:
+        "200":
+          description: Updated Judge settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/settings/judge/tests:
+    post:
+      tags:
+        - Setting
+      operationId: testJudgeSettings
+      summary: Test Judge Connection
+      description: Runs a sample semantic grading check against the configured LLM provider.
+      responses:
+        "200":
+          description: Judge connectivity and sample grading result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeTestResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/settings/judge/calibrations:
+    post:
+      tags:
+        - Setting
+      operationId: calibrateJudge
+      summary: Calibrate Judge Grading
+      description: Compares deterministic text grading and blind LLM-as-Judge grading side-by-side on a custom QA pair.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalibrateJudgeReq"
+      responses:
+        "200":
+          description: Side-by-side text and LLM judge calibration result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalibrateJudgeResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/analytics/overview:
+    get:
+      tags:
+        - Report
+      operationId: getAnalyticsOverview
+      summary: Get Workspace Analytics Overview
+      description: Aggregates accuracy trends, platform benchmark leaderboards, category/difficulty matrices, and recurring hard QA pairs across archived Reports.
+      responses:
+        "200":
+          description: Aggregated workspace analytics overview.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsOverview"
+
+  /api/v1/reports:
+    get:
+      tags:
+        - Report
+      operationId: listReports
+      summary: List Reports
+      description: Lists Before-vs-After Evaluation Reports with pagination and optional search.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Search"
+      responses:
+        "200":
+          description: Paginated Reports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+    post:
+      tags:
+        - Report
+      operationId: createReport
+      summary: Create a Direct Report
+      description: Directly creates and grades a Before-vs-After Evaluation Report (used by external scripts and MCP write_report).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportReq"
+      responses:
+        "201":
+          description: Created and graded Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/batch-delete:
+    post:
+      tags:
+        - Report
+      operationId: batchDeleteReports
+      summary: Batch Delete Reports
+      description: Deletes multiple Reports atomically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchDeleteReportsReq"
+      responses:
+        "200":
+          description: Batch delete result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDeleteReportsResp"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/reports/export:
+    post:
+      tags:
+        - Report
+      operationId: exportReports
+      summary: Export Reports
+      description: Exports selected Reports as a ZIP archive of JSON snapshot files.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportReportsReq"
+      responses:
+        "200":
+          description: ZIP archive of exported Report JSON snapshots.
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/import:
+    post:
+      tags:
+        - Report
+      operationId: importReports
+      summary: Import Reports
+      description: Imports Reports from a JSON snapshot file or a ZIP archive.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Imported Reports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportReportsResp"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/reports/{reportId}:
+    get:
+      tags:
+        - Report
+      operationId: getReport
+      summary: Get a Report
+      description: Gets a full Report including per-question comparisons and generated ontology text.
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "200":
+          description: Report detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags:
+        - Report
+      operationId: updateReport
+      summary: Update Report Metadata
+      description: Updates a Report's name, tags, or review notes.
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReportReq"
+      responses:
+        "200":
+          description: Updated Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags:
+        - Report
+      operationId: deleteReport
+      summary: Delete a Report
+      description: Deletes a Report.
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "204":
+          description: Report deleted.
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/{reportId}/export:
+    parameters:
+      - $ref: "#/components/parameters/ReportId"
+    get:
+      tags:
+        - Report
+      operationId: exportReport
+      summary: Export a Report
+      description: Exports a Report as a JSON snapshot.
+      responses:
+        "200":
+          description: Exported Report JSON snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSnapshot"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/{reportId}/exports:
+    get:
+      tags:
+        - Report
+      operationId: exportReportFormatted
+      summary: Download Single Report File
+      description: Downloads a Report in json, markdown, csv, or standalone .oeval.html format.
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+        - name: format
+          in: query
+          schema:
+            $ref: "#/components/schemas/ReportExportFormat"
+      responses:
+        "200":
+          description: Exported Report file.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/{reportId}/items/{qaPairId}:
+    patch:
+      tags:
+        - Report
+      operationId: updateReportItemReview
+      summary: Override Item Grade (Human-in-the-Loop Review)
+      description: Applies human reviewer overrides to a single QA comparison item and recomputes Report summary metrics.
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+        - $ref: "#/components/parameters/QaPairId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReportItemReviewReq"
+      responses:
+        "200":
+          description: Updated Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/{reportId}/regrades:
+    post:
+      tags:
+        - Report
+      operationId: regradeReport
+      summary: Regrade Report with Active Judge
+      description: Re-runs grading across a Report's stored answers using the active Judge settings while optionally preserving human-reviewed overrides.
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegradeReportReq"
+      responses:
+        "200":
+          description: Regraded Report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/reports/{reportId}/failure-datasets:
+    post:
+      tags:
+        - Report
+      operationId: createFailureDatasetFromReport
+      summary: Extract Hard-Case Regression Dataset from Report
+      description: Creates a new Dataset containing failing or regressed QA pairs (and optionally copies source Dataset Documents).
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFailureDatasetReq"
+      responses:
+        "201":
+          description: Created hard-case Dataset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   parameters:
     Limit:
@@ -1268,6 +1871,12 @@ components:
         type: integer
         minimum: 0
         default: 0
+    Search:
+      name: q
+      in: query
+      schema:
+        type: string
+        maxLength: 128
     ConnectorId:
       name: connectorId
       in: path
@@ -1305,6 +1914,13 @@ components:
         maxLength: 32
     QaPairId:
       name: qaPairId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 32
+    SnapshotId:
+      name: snapshotId
       in: path
       required: true
       schema:
@@ -1356,6 +1972,7 @@ components:
         - autoontology
         - dataarts
         - semantica
+        - llm-prompt
 
     Connector:
       type: object
@@ -1366,6 +1983,8 @@ components:
           type: string
         description:
           type: string
+        supportsAutomatedRun:
+          type: boolean
 
     ConnectorPage:
       type: object
@@ -1822,6 +2441,13 @@ components:
         - append
         - replace
 
+    QaPairDifficulty:
+      type: string
+      enum:
+        - easy
+        - medium
+        - hard
+
     CreateDatasetQaPairReq:
       type: object
       required:
@@ -1836,6 +2462,20 @@ components:
           type: string
           minLength: 1
           maxLength: 8192
+        category:
+          type: string
+          maxLength: 64
+        difficulty:
+          $ref: "#/components/schemas/QaPairDifficulty"
+        tags:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            maxLength: 32
+        gradingRubric:
+          type: string
+          maxLength: 2048
 
     UpdateDatasetQaPairReq:
       type: object
@@ -1848,6 +2488,22 @@ components:
           type: string
           minLength: 1
           maxLength: 8192
+        category:
+          type: string
+          maxLength: 64
+        difficulty:
+          $ref: "#/components/schemas/QaPairDifficulty"
+        clearDifficulty:
+          type: boolean
+        tags:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            maxLength: 32
+        gradingRubric:
+          type: string
+          maxLength: 2048
 
     DatasetQaPair:
       type: object
@@ -1856,9 +2512,21 @@ components:
           type: string
         datasetId:
           type: string
+        sortOrder:
+          type: integer
         question:
           type: string
         answer:
+          type: string
+        category:
+          type: string
+        difficulty:
+          $ref: "#/components/schemas/QaPairDifficulty"
+        tags:
+          type: array
+          items:
+            type: string
+        gradingRubric:
           type: string
         createdAt:
           type: string
@@ -1883,6 +2551,269 @@ components:
       type: object
       properties:
         importedCount:
+          type: integer
+
+    SampleDatasetTemplate:
+      type: string
+      enum:
+        - sales_orders
+        - x200_weld
+        - supply_chain
+        - healthcare_clinical
+        - financial_risk
+        - data_governance
+
+    CreateSampleDatasetReq:
+      type: object
+      required:
+        - template
+      properties:
+        template:
+          $ref: "#/components/schemas/SampleDatasetTemplate"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+
+    CloneDatasetReq:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+
+    DatasetBundleEncoding:
+      type: string
+      enum:
+        - utf8
+        - base64
+
+    DatasetBundleDocument:
+      type: object
+      required:
+        - fileName
+        - content
+      properties:
+        fileName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        mimeType:
+          type: string
+          maxLength: 128
+        encoding:
+          $ref: "#/components/schemas/DatasetBundleEncoding"
+        content:
+          type: string
+
+    DatasetBundleQaPair:
+      type: object
+      required:
+        - question
+        - answer
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 8192
+        category:
+          type: string
+          maxLength: 64
+        difficulty:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/QaPairDifficulty"
+        tags:
+          type: array
+          items:
+            type: string
+        gradingRubric:
+          type: string
+          maxLength: 2048
+
+    DatasetBundle:
+      type: object
+      properties:
+        schemaVersion:
+          type: string
+        exportedAt:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetBundleDocument"
+        qaPairs:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetBundleQaPair"
+
+    BatchDeleteDatasetQaPairsReq:
+      type: object
+      required:
+        - qaPairIds
+      properties:
+        qaPairIds:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            maxLength: 32
+
+    BatchDeleteDatasetQaPairsResp:
+      type: object
+      properties:
+        deletedCount:
+          type: integer
+
+    BatchUpdateDatasetQaPairsReq:
+      type: object
+      required:
+        - qaPairIds
+      properties:
+        qaPairIds:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            maxLength: 32
+        category:
+          type: string
+          maxLength: 64
+        difficulty:
+          $ref: "#/components/schemas/QaPairDifficulty"
+        clearDifficulty:
+          type: boolean
+        tags:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            maxLength: 32
+        gradingRubric:
+          type: string
+          maxLength: 2048
+
+    BatchUpdateDatasetQaPairsResp:
+      type: object
+      properties:
+        updatedCount:
+          type: integer
+
+    ReorderDatasetQaPairsReq:
+      type: object
+      required:
+        - qaPairIds
+      properties:
+        qaPairIds:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            maxLength: 32
+
+    GenerateDatasetQaPairsReq:
+      type: object
+      properties:
+        maxCount:
+          type: integer
+          minimum: 1
+          maximum: 30
+        dryRun:
+          type: boolean
+
+    GeneratedQaPairCandidate:
+      type: object
+      properties:
+        question:
+          type: string
+        answer:
+          type: string
+        category:
+          type: string
+        difficulty:
+          $ref: "#/components/schemas/QaPairDifficulty"
+        tags:
+          type: array
+          items:
+            type: string
+        gradingRubric:
+          type: string
+        sourceDocument:
+          type: string
+
+    GenerateDatasetQaPairsResp:
+      type: object
+      properties:
+        datasetId:
+          type: string
+        saved:
+          type: boolean
+        savedCount:
+          type: integer
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/GeneratedQaPairCandidate"
+
+    CreateDatasetSnapshotReq:
+      type: object
+      required:
+        - label
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 48
+        notes:
+          type: string
+          maxLength: 512
+
+    DatasetSnapshot:
+      type: object
+      properties:
+        id:
+          type: string
+        datasetId:
+          type: string
+        label:
+          type: string
+        notes:
+          type: string
+        documentCount:
+          type: integer
+        qaPairCount:
+          type: integer
+        documentManifest:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+
+    DatasetSnapshotPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetSnapshot"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
           type: integer
 
     AutoOntologyConfig:
@@ -2003,6 +2934,87 @@ components:
         clearApiKey:
           type: boolean
 
+    LlmPromptConfig:
+      type: object
+      properties:
+        provider:
+          $ref: "#/components/schemas/LlmProvider"
+        baseUrl:
+          type: string
+        model:
+          type: string
+        apiKeyConfigured:
+          type: boolean
+        apiKeyMasked:
+          type: string
+        temperature:
+          type: number
+        timeoutSeconds:
+          type: integer
+        systemPrompt:
+          type: string
+
+    CreateLlmPromptConfigReq:
+      type: object
+      required:
+        - baseUrl
+        - model
+      properties:
+        provider:
+          $ref: "#/components/schemas/LlmProvider"
+        baseUrl:
+          type: string
+          minLength: 1
+          maxLength: 512
+        model:
+          type: string
+          minLength: 1
+          maxLength: 128
+        apiKey:
+          type: string
+          maxLength: 512
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 2
+        timeoutSeconds:
+          type: integer
+          minimum: 5
+          maximum: 600
+        systemPrompt:
+          type: string
+          maxLength: 16384
+
+    UpdateLlmPromptConfigReq:
+      type: object
+      properties:
+        provider:
+          $ref: "#/components/schemas/LlmProvider"
+        baseUrl:
+          type: string
+          minLength: 1
+          maxLength: 512
+        model:
+          type: string
+          minLength: 1
+          maxLength: 128
+        apiKey:
+          type: string
+          maxLength: 512
+        clearApiKey:
+          type: boolean
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 2
+        timeoutSeconds:
+          type: integer
+          minimum: 5
+          maximum: 600
+        systemPrompt:
+          type: string
+          maxLength: 16384
+
     CreatePlatformReq:
       type: object
       required:
@@ -2023,6 +3035,8 @@ components:
           $ref: "#/components/schemas/CreateDataArtsConfigReq"
         semanticaConfig:
           $ref: "#/components/schemas/CreateSemanticaConfigReq"
+        llmPromptConfig:
+          $ref: "#/components/schemas/CreateLlmPromptConfigReq"
 
     UpdatePlatformReq:
       type: object
@@ -2044,6 +3058,8 @@ components:
           $ref: "#/components/schemas/UpdateDataArtsConfigReq"
         semanticaConfig:
           $ref: "#/components/schemas/UpdateSemanticaConfigReq"
+        llmPromptConfig:
+          $ref: "#/components/schemas/UpdateLlmPromptConfigReq"
 
     Platform:
       type: object
@@ -2062,6 +3078,46 @@ components:
           $ref: "#/components/schemas/DataArtsConfig"
         semanticaConfig:
           $ref: "#/components/schemas/SemanticaConfig"
+        llmPromptConfig:
+          $ref: "#/components/schemas/LlmPromptConfig"
+
+    ClonePlatformReq:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+
+    ProbePlatformConnectionReq:
+      type: object
+      required:
+        - connectorId
+      properties:
+        platformId:
+          type: string
+          maxLength: 32
+        connectorId:
+          $ref: "#/components/schemas/ConnectorId"
+        autoOntologyConfig:
+          $ref: "#/components/schemas/CreateAutoOntologyConfigReq"
+        dataArtsConfig:
+          $ref: "#/components/schemas/CreateDataArtsConfigReq"
+        semanticaConfig:
+          $ref: "#/components/schemas/CreateSemanticaConfigReq"
+        llmPromptConfig:
+          $ref: "#/components/schemas/CreateLlmPromptConfigReq"
+
+    PlatformConnectionResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        latencyMs:
+          type: integer
+          nullable: true
+        message:
+          type: string
 
     PlatformPage:
       type: object
@@ -2167,77 +3223,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LlmModel"
-
-    Report:
-      type: object
-      properties:
-        id:
-          type: string
-        name:
-          type: string
-        evaluationName:
-          type: string
-        platformId:
-          type: string
-        platformName:
-          type: string
-        connectorId:
-          $ref: "#/components/schemas/ConnectorId"
-        datasetId:
-          type: string
-        datasetName:
-          type: string
-        createdAt:
-          type: string
-
-    CreateReportReq:
-      type: object
-      required:
-        - name
-        - platformId
-        - platformName
-        - datasetId
-        - datasetName
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 128
-        evaluationName:
-          type: string
-          maxLength: 128
-        platformId:
-          type: string
-          minLength: 1
-          maxLength: 32
-        platformName:
-          type: string
-          minLength: 1
-          maxLength: 64
-        connectorId:
-          $ref: "#/components/schemas/ConnectorId"
-        datasetId:
-          type: string
-          minLength: 1
-          maxLength: 32
-        datasetName:
-          type: string
-          minLength: 1
-          maxLength: 64
-
-    ReportPage:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/Report"
-        total:
-          type: integer
-        limit:
-          type: integer
-        offset:
-          type: integer
 
     ReportSnapshot:
       type: object
@@ -2706,3 +3691,818 @@ components:
           type: integer
         offset:
           type: integer
+
+    AnswerMatchStatus:
+      type: string
+      enum:
+        - correct
+        - partial
+        - wrong
+
+    JudgeSettings:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+
+    UpdateJudgeSettingsReq:
+      type: object
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+
+    JudgeTestResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        latencyMs:
+          type: integer
+        provider:
+          $ref: "#/components/schemas/LlmProvider"
+        model:
+          type: string
+        sampleStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        sampleScore:
+          type: number
+        sampleReason:
+          type: string
+
+    CalibrateJudgeReq:
+      type: object
+      required:
+        - question
+        - answer
+        - afterAnswer
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 8192
+        beforeAnswer:
+          type: string
+          maxLength: 8192
+        afterAnswer:
+          type: string
+          minLength: 1
+          maxLength: 8192
+        gradingRubric:
+          type: string
+          maxLength: 2048
+
+    CalibrateJudgeResult:
+      type: object
+      properties:
+        textBeforeStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        textBeforeScore:
+          type: number
+        textAfterStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        textAfterScore:
+          type: number
+        llmConfigured:
+          type: boolean
+        llmModel:
+          type: string
+          nullable: true
+        llmBeforeStatus:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AnswerMatchStatus"
+        llmBeforeScore:
+          type: number
+          nullable: true
+        llmBeforeReason:
+          type: string
+          nullable: true
+        llmAfterStatus:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AnswerMatchStatus"
+        llmAfterScore:
+          type: number
+          nullable: true
+        llmAfterReason:
+          type: string
+          nullable: true
+        llmError:
+          type: string
+          nullable: true
+        agreementOnAfter:
+          type: boolean
+          nullable: true
+        latencyMs:
+          type: integer
+
+    AnswerChangeKind:
+      type: string
+      enum:
+        - improved
+        - unchanged
+        - regressed
+
+    JudgeMode:
+      type: string
+      enum:
+        - text
+        - llm
+
+    ReportSourceType:
+      type: string
+      enum:
+        - evaluation
+        - imported
+        - mcp
+
+    ReportExportFormat:
+      type: string
+      enum:
+        - json
+        - markdown
+        - csv
+        - html
+
+    QualityGateConfigInput:
+      type: object
+      properties:
+        minAfterAccuracy:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+        minUplift:
+          type: number
+          minimum: -1
+          maximum: 1
+          nullable: true
+        maxRegressions:
+          type: integer
+          minimum: 0
+          nullable: true
+
+    QualityGateConfig:
+      type: object
+      properties:
+        minAfterAccuracy:
+          type: number
+        minUplift:
+          type: number
+        maxRegressions:
+          type: integer
+
+    QualityGateResult:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        passed:
+          type: boolean
+        reasons:
+          type: array
+          items:
+            type: string
+
+    ReportDimensionMetric:
+      type: object
+      properties:
+        label:
+          type: string
+        total:
+          type: integer
+        beforeAccuracy:
+          type: number
+        afterAccuracy:
+          type: number
+        accuracyDelta:
+          type: number
+
+    ReportSummary:
+      type: object
+      properties:
+        totalQuestions:
+          type: integer
+        beforeCorrectCount:
+          type: integer
+        beforePartialCount:
+          type: integer
+        beforeWrongCount:
+          type: integer
+        beforeAccuracy:
+          type: number
+        beforeAvgScore:
+          type: number
+        afterCorrectCount:
+          type: integer
+        afterPartialCount:
+          type: integer
+        afterWrongCount:
+          type: integer
+        afterAccuracy:
+          type: number
+        afterAvgScore:
+          type: number
+        accuracyDelta:
+          type: number
+        scoreDelta:
+          type: number
+        improvedCount:
+          type: integer
+        unchangedCount:
+          type: integer
+        regressedCount:
+          type: integer
+        judgeMode:
+          $ref: "#/components/schemas/JudgeMode"
+        fallbackCount:
+          type: integer
+        humanReviewedCount:
+          type: integer
+        categoryBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportDimensionMetric"
+        difficultyBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportDimensionMetric"
+        avgBeforeLatencyMs:
+          type: number
+          nullable: true
+        avgAfterLatencyMs:
+          type: number
+          nullable: true
+        p95AfterLatencyMs:
+          type: number
+          nullable: true
+        beforeCiLow:
+          type: number
+        beforeCiHigh:
+          type: number
+        afterCiLow:
+          type: number
+        afterCiHigh:
+          type: number
+        mcnemarPValue:
+          type: number
+          nullable: true
+        isStatisticallySignificant:
+          type: boolean
+
+    ReportItemComparison:
+      type: object
+      properties:
+        index:
+          type: integer
+        qaPairId:
+          type: string
+        question:
+          type: string
+        answer:
+          type: string
+        category:
+          type: string
+        difficulty:
+          $ref: "#/components/schemas/QaPairDifficulty"
+        tags:
+          type: array
+          items:
+            type: string
+        beforeAnswer:
+          type: string
+        beforeStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        beforeScore:
+          type: number
+        beforeReason:
+          type: string
+        afterAnswer:
+          type: string
+        afterStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        afterScore:
+          type: number
+        afterReason:
+          type: string
+        change:
+          $ref: "#/components/schemas/AnswerChangeKind"
+        judgeModel:
+          type: string
+        judgeFallback:
+          type: boolean
+        judgeError:
+          type: string
+        judgeLatencyMs:
+          type: integer
+        beforeLatencyMs:
+          type: integer
+        afterLatencyMs:
+          type: integer
+        humanReviewed:
+          type: boolean
+        reviewNote:
+          type: string
+        reviewedAt:
+          type: string
+
+    Report:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        evaluationName:
+          type: string
+        sourceType:
+          $ref: "#/components/schemas/ReportSourceType"
+        datasetId:
+          type: string
+        datasetName:
+          type: string
+        platformId:
+          type: string
+        platformName:
+          type: string
+        connectorId:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ConnectorId"
+        modelingSummary:
+          type: string
+        ontologyFileName:
+          type: string
+        ontologyText:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+        sourceDocuments:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetDocument"
+        summary:
+          $ref: "#/components/schemas/ReportSummary"
+        qualityGate:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/QualityGateConfig"
+        gateResult:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/QualityGateResult"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportItemComparison"
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    ReportPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Report"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    SubmittedQaAnswerReq:
+      type: object
+      properties:
+        qaPairId:
+          type: string
+          maxLength: 32
+        question:
+          type: string
+          maxLength: 4096
+        answer:
+          type: string
+          maxLength: 8192
+        beforeAnswer:
+          type: string
+          maxLength: 16384
+        afterAnswer:
+          type: string
+          maxLength: 16384
+        beforeStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        beforeScore:
+          type: number
+          minimum: 0
+          maximum: 1
+        afterStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        afterScore:
+          type: number
+          minimum: 0
+          maximum: 1
+        beforeLatencyMs:
+          type: integer
+          minimum: 0
+        afterLatencyMs:
+          type: integer
+          minimum: 0
+
+    CreateReportReq:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        evaluationName:
+          type: string
+          maxLength: 128
+        datasetId:
+          type: string
+          maxLength: 32
+        datasetName:
+          type: string
+          maxLength: 64
+        platformId:
+          type: string
+          maxLength: 32
+        platformName:
+          type: string
+          maxLength: 64
+        connectorId:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ConnectorId"
+        modelingSummary:
+          type: string
+          maxLength: 4000
+        ontologyFileName:
+          type: string
+          maxLength: 128
+        ontologyText:
+          type: string
+          maxLength: 524288
+        sourceDocumentNames:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 255
+        qualityGate:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/QualityGateConfigInput"
+        items:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/SubmittedQaAnswerReq"
+
+    UpdateReportReq:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        notes:
+          type: string
+          maxLength: 4000
+        tags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 32
+
+    UpdateReportItemReviewReq:
+      type: object
+      properties:
+        beforeStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        beforeScore:
+          type: number
+          minimum: 0
+          maximum: 1
+        afterStatus:
+          $ref: "#/components/schemas/AnswerMatchStatus"
+        afterScore:
+          type: number
+          minimum: 0
+          maximum: 1
+        reviewNote:
+          type: string
+          maxLength: 2000
+        humanReviewed:
+          type: boolean
+
+    RegradeReportReq:
+      type: object
+      properties:
+        onlyFallback:
+          type: boolean
+        preserveHumanReviewed:
+          type: boolean
+
+    BatchDeleteReportsReq:
+      type: object
+      required:
+        - reportIds
+      properties:
+        reportIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: string
+            minLength: 1
+            maxLength: 32
+
+    BatchDeleteReportsResp:
+      type: object
+      properties:
+        deletedCount:
+          type: integer
+
+    ComparisonVerdict:
+      type: string
+      enum:
+        - baseline
+        - better
+        - same
+        - worse
+        - missing
+
+    ComparedReportColumn:
+      type: object
+      properties:
+        reportId:
+          type: string
+        name:
+          type: string
+        platformName:
+          type: string
+        datasetId:
+          type: string
+        datasetName:
+          type: string
+        sourceType:
+          $ref: "#/components/schemas/ReportSourceType"
+        connectorId:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ConnectorId"
+        isBaseline:
+          type: boolean
+        isBestAfterAccuracy:
+          type: boolean
+        summary:
+          $ref: "#/components/schemas/ReportSummary"
+        afterAccuracyVsBaseline:
+          type: number
+        upliftVsBaseline:
+          type: number
+        afterScoreVsBaseline:
+          type: number
+        betterThanBaselineCount:
+          type: integer
+        sameAsBaselineCount:
+          type: integer
+        worseThanBaselineCount:
+          type: integer
+        mcnemarPValueVsBaseline:
+          type: number
+          nullable: true
+        isSignificantVsBaseline:
+          type: boolean
+        updatedAt:
+          type: string
+
+    ReportComparisonCell:
+      type: object
+      properties:
+        reportId:
+          type: string
+        present:
+          type: boolean
+        beforeAnswer:
+          type: string
+        beforeStatus:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AnswerMatchStatus"
+        beforeScore:
+          type: number
+          nullable: true
+        afterAnswer:
+          type: string
+        afterStatus:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AnswerMatchStatus"
+        afterScore:
+          type: number
+          nullable: true
+        afterReason:
+          type: string
+          nullable: true
+        change:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AnswerChangeKind"
+        vsBaseline:
+          $ref: "#/components/schemas/ComparisonVerdict"
+
+    ReportComparisonRow:
+      type: object
+      properties:
+        index:
+          type: integer
+        questionKey:
+          type: string
+        question:
+          type: string
+        answer:
+          type: string
+        hasDifference:
+          type: boolean
+        allWrong:
+          type: boolean
+        cells:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportComparisonCell"
+
+    ReportComparison:
+      type: object
+      properties:
+        baselineReportId:
+          type: string
+        totalAlignedQuestions:
+          type: integer
+        diffQuestionCount:
+          type: integer
+        allWrongQuestionCount:
+          type: integer
+        sameDataset:
+          type: boolean
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/ComparedReportColumn"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportComparisonRow"
+
+    FailureDatasetMode:
+      type: string
+      enum:
+        - failed_after
+        - regressed
+        - all_non_correct
+
+    CreateFailureDatasetReq:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+        mode:
+          $ref: "#/components/schemas/FailureDatasetMode"
+        includeSourceDocuments:
+          type: boolean
+        qaPairIds:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            maxLength: 32
+
+    AnalyticsTotals:
+      type: object
+      properties:
+        datasets:
+          type: integer
+        platforms:
+          type: integer
+        evaluations:
+          type: integer
+        reports:
+          type: integer
+        totalGradedCases:
+          type: integer
+        avgBeforeAccuracy:
+          type: number
+        avgAfterAccuracy:
+          type: number
+        avgAccuracyDelta:
+          type: number
+
+    AnalyticsTrendPoint:
+      type: object
+      properties:
+        reportId:
+          type: string
+        name:
+          type: string
+        platformName:
+          type: string
+        datasetName:
+          type: string
+        createdAt:
+          type: string
+        beforeAccuracy:
+          type: number
+        afterAccuracy:
+          type: number
+        accuracyDelta:
+          type: number
+
+    AnalyticsPlatformStat:
+      type: object
+      properties:
+        platformName:
+          type: string
+        reportCount:
+          type: integer
+        avgBeforeAccuracy:
+          type: number
+        avgAfterAccuracy:
+          type: number
+        avgDelta:
+          type: number
+        bestAfterAccuracy:
+          type: number
+        avgAfterLatencyMs:
+          type: number
+          nullable: true
+
+    AnalyticsHardQuestion:
+      type: object
+      properties:
+        question:
+          type: string
+        datasetName:
+          type: string
+        category:
+          type: string
+        difficulty:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/QaPairDifficulty"
+        attempts:
+          type: integer
+        afterPassCount:
+          type: integer
+        afterFailCount:
+          type: integer
+        passRate:
+          type: number
+        lastReportId:
+          type: string
+
+    AnalyticsOverview:
+      type: object
+      properties:
+        totals:
+          $ref: "#/components/schemas/AnalyticsTotals"
+        trend:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalyticsTrendPoint"
+        platformMatrix:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalyticsPlatformStat"
+        categoryBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportDimensionMetric"
+        difficultyBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportDimensionMetric"
+        hardestQuestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalyticsHardQuestion"

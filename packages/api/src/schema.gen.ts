@@ -9,12 +9,14 @@ export const ConnectorId = {
   autoontology: 'autoontology',
   dataarts: 'dataarts',
   semantica: 'semantica',
+  'llm-prompt': 'llm-prompt',
 } as const;
 
 export interface Connector {
   id?: ConnectorId;
   name?: string;
   description?: string;
+  supportsAutomatedRun?: boolean;
 }
 
 export interface ConnectorPage {
@@ -346,6 +348,15 @@ export const DatasetQaPairImportMode = {
   replace: 'replace',
 } as const;
 
+export type QaPairDifficulty = typeof QaPairDifficulty[keyof typeof QaPairDifficulty];
+
+
+export const QaPairDifficulty = {
+  easy: 'easy',
+  medium: 'medium',
+  hard: 'hard',
+} as const;
+
 export interface CreateDatasetQaPairReq {
   /**
      * @minLength 1
@@ -357,6 +368,16 @@ export interface CreateDatasetQaPairReq {
      * @maxLength 8192
      */
   answer: string;
+  /** @maxLength 64 */
+  category?: string;
+  difficulty?: QaPairDifficulty;
+  /**
+     * @maxItems 16
+     * @items.maxLength 32
+     */
+  tags?: string[];
+  /** @maxLength 2048 */
+  gradingRubric?: string;
 }
 
 export interface UpdateDatasetQaPairReq {
@@ -370,13 +391,29 @@ export interface UpdateDatasetQaPairReq {
      * @maxLength 8192
      */
   answer?: string;
+  /** @maxLength 64 */
+  category?: string;
+  difficulty?: QaPairDifficulty;
+  clearDifficulty?: boolean;
+  /**
+     * @maxItems 16
+     * @items.maxLength 32
+     */
+  tags?: string[];
+  /** @maxLength 2048 */
+  gradingRubric?: string;
 }
 
 export interface DatasetQaPair {
   id?: string;
   datasetId?: string;
+  sortOrder?: number;
   question?: string;
   answer?: string;
+  category?: string;
+  difficulty?: QaPairDifficulty;
+  tags?: string[];
+  gradingRubric?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -390,6 +427,183 @@ export interface DatasetQaPairPage {
 
 export interface ImportDatasetQaPairsResp {
   importedCount?: number;
+}
+
+export type SampleDatasetTemplate = typeof SampleDatasetTemplate[keyof typeof SampleDatasetTemplate];
+
+
+export const SampleDatasetTemplate = {
+  sales_orders: 'sales_orders',
+  x200_weld: 'x200_weld',
+  supply_chain: 'supply_chain',
+  healthcare_clinical: 'healthcare_clinical',
+  financial_risk: 'financial_risk',
+  data_governance: 'data_governance',
+} as const;
+
+export interface CreateSampleDatasetReq {
+  template: SampleDatasetTemplate;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  name?: string;
+}
+
+export interface CloneDatasetReq {
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  name?: string;
+}
+
+export type DatasetBundleEncoding = typeof DatasetBundleEncoding[keyof typeof DatasetBundleEncoding];
+
+
+export const DatasetBundleEncoding = {
+  utf8: 'utf8',
+  base64: 'base64',
+} as const;
+
+export interface DatasetBundleDocument {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  fileName: string;
+  /** @maxLength 128 */
+  mimeType?: string;
+  encoding?: DatasetBundleEncoding;
+  content: string;
+}
+
+export interface DatasetBundleQaPair {
+  /**
+     * @minLength 1
+     * @maxLength 4096
+     */
+  question: string;
+  /**
+     * @minLength 1
+     * @maxLength 8192
+     */
+  answer: string;
+  /** @maxLength 64 */
+  category?: string;
+  difficulty?: QaPairDifficulty | null;
+  tags?: string[];
+  /** @maxLength 2048 */
+  gradingRubric?: string;
+}
+
+export interface DatasetBundle {
+  schemaVersion?: string;
+  exportedAt?: string;
+  name?: string;
+  description?: string;
+  documents?: DatasetBundleDocument[];
+  qaPairs?: DatasetBundleQaPair[];
+}
+
+export interface BatchDeleteDatasetQaPairsReq {
+  /**
+     * @minItems 1
+     * @maxItems 500
+     * @items.maxLength 32
+     */
+  qaPairIds: string[];
+}
+
+export interface BatchDeleteDatasetQaPairsResp {
+  deletedCount?: number;
+}
+
+export interface BatchUpdateDatasetQaPairsReq {
+  /**
+     * @minItems 1
+     * @maxItems 500
+     * @items.maxLength 32
+     */
+  qaPairIds: string[];
+  /** @maxLength 64 */
+  category?: string;
+  difficulty?: QaPairDifficulty;
+  clearDifficulty?: boolean;
+  /**
+     * @maxItems 16
+     * @items.maxLength 32
+     */
+  tags?: string[];
+  /** @maxLength 2048 */
+  gradingRubric?: string;
+}
+
+export interface BatchUpdateDatasetQaPairsResp {
+  updatedCount?: number;
+}
+
+export interface ReorderDatasetQaPairsReq {
+  /**
+     * @minItems 1
+     * @maxItems 500
+     * @items.maxLength 32
+     */
+  qaPairIds: string[];
+}
+
+export interface GenerateDatasetQaPairsReq {
+  /**
+     * @minimum 1
+     * @maximum 30
+     */
+  maxCount?: number;
+  dryRun?: boolean;
+}
+
+export interface GeneratedQaPairCandidate {
+  question?: string;
+  answer?: string;
+  category?: string;
+  difficulty?: QaPairDifficulty;
+  tags?: string[];
+  gradingRubric?: string;
+  sourceDocument?: string;
+}
+
+export interface GenerateDatasetQaPairsResp {
+  datasetId?: string;
+  saved?: boolean;
+  savedCount?: number;
+  candidates?: GeneratedQaPairCandidate[];
+}
+
+export interface CreateDatasetSnapshotReq {
+  /**
+     * @minLength 1
+     * @maxLength 48
+     */
+  label: string;
+  /** @maxLength 512 */
+  notes?: string;
+}
+
+export interface DatasetSnapshot {
+  id?: string;
+  datasetId?: string;
+  label?: string;
+  notes?: string;
+  documentCount?: number;
+  qaPairCount?: number;
+  documentManifest?: string[];
+  createdAt?: string;
+}
+
+export interface DatasetSnapshotPage {
+  items?: DatasetSnapshot[];
+  total?: number;
+  limit?: number;
+  offset?: number;
 }
 
 export interface AutoOntologyConfig {
@@ -488,6 +702,84 @@ export interface UpdateSemanticaConfigReq {
   clearApiKey?: boolean;
 }
 
+export type LlmProvider = typeof LlmProvider[keyof typeof LlmProvider];
+
+
+export const LlmProvider = {
+  'openai-compatible': 'openai-compatible',
+  openai: 'openai',
+  anthropic: 'anthropic',
+  gemini: 'gemini',
+} as const;
+
+export interface LlmPromptConfig {
+  provider?: LlmProvider;
+  baseUrl?: string;
+  model?: string;
+  apiKeyConfigured?: boolean;
+  apiKeyMasked?: string;
+  temperature?: number;
+  timeoutSeconds?: number;
+  systemPrompt?: string;
+}
+
+export interface CreateLlmPromptConfigReq {
+  provider?: LlmProvider;
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  baseUrl: string;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  model: string;
+  /** @maxLength 512 */
+  apiKey?: string;
+  /**
+     * @minimum 0
+     * @maximum 2
+     */
+  temperature?: number;
+  /**
+     * @minimum 5
+     * @maximum 600
+     */
+  timeoutSeconds?: number;
+  /** @maxLength 16384 */
+  systemPrompt?: string;
+}
+
+export interface UpdateLlmPromptConfigReq {
+  provider?: LlmProvider;
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  baseUrl?: string;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  model?: string;
+  /** @maxLength 512 */
+  apiKey?: string;
+  clearApiKey?: boolean;
+  /**
+     * @minimum 0
+     * @maximum 2
+     */
+  temperature?: number;
+  /**
+     * @minimum 5
+     * @maximum 600
+     */
+  timeoutSeconds?: number;
+  /** @maxLength 16384 */
+  systemPrompt?: string;
+}
+
 export interface CreatePlatformReq {
   /**
      * @minLength 1
@@ -500,6 +792,7 @@ export interface CreatePlatformReq {
   autoOntologyConfig?: CreateAutoOntologyConfigReq;
   dataArtsConfig?: CreateDataArtsConfigReq;
   semanticaConfig?: CreateSemanticaConfigReq;
+  llmPromptConfig?: CreateLlmPromptConfigReq;
 }
 
 export interface UpdatePlatformReq {
@@ -515,6 +808,7 @@ export interface UpdatePlatformReq {
   autoOntologyConfig?: UpdateAutoOntologyConfigReq;
   dataArtsConfig?: UpdateDataArtsConfigReq;
   semanticaConfig?: UpdateSemanticaConfigReq;
+  llmPromptConfig?: UpdateLlmPromptConfigReq;
 }
 
 export interface Platform {
@@ -525,6 +819,32 @@ export interface Platform {
   autoOntologyConfig?: AutoOntologyConfig;
   dataArtsConfig?: DataArtsConfig;
   semanticaConfig?: SemanticaConfig;
+  llmPromptConfig?: LlmPromptConfig;
+}
+
+export interface ClonePlatformReq {
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  name?: string;
+}
+
+export interface ProbePlatformConnectionReq {
+  /** @maxLength 32 */
+  platformId?: string;
+  connectorId: ConnectorId;
+  autoOntologyConfig?: CreateAutoOntologyConfigReq;
+  dataArtsConfig?: CreateDataArtsConfigReq;
+  semanticaConfig?: CreateSemanticaConfigReq;
+  llmPromptConfig?: CreateLlmPromptConfigReq;
+}
+
+export interface PlatformConnectionResult {
+  ok?: boolean;
+  /** @nullable */
+  latencyMs?: number | null;
+  message?: string;
 }
 
 export interface PlatformPage {
@@ -533,16 +853,6 @@ export interface PlatformPage {
   limit?: number;
   offset?: number;
 }
-
-export type LlmProvider = typeof LlmProvider[keyof typeof LlmProvider];
-
-
-export const LlmProvider = {
-  'openai-compatible': 'openai-compatible',
-  openai: 'openai',
-  anthropic: 'anthropic',
-  gemini: 'gemini',
-} as const;
 
 export interface LlmSettings {
   provider?: LlmProvider;
@@ -602,54 +912,148 @@ export interface LlmModelList {
   items?: LlmModel[];
 }
 
+export type ReportSourceType = typeof ReportSourceType[keyof typeof ReportSourceType];
+
+
+export const ReportSourceType = {
+  evaluation: 'evaluation',
+  imported: 'imported',
+  mcp: 'mcp',
+} as const;
+
+export type JudgeMode = typeof JudgeMode[keyof typeof JudgeMode];
+
+
+export const JudgeMode = {
+  text: 'text',
+  llm: 'llm',
+} as const;
+
+export interface ReportDimensionMetric {
+  label?: string;
+  total?: number;
+  beforeAccuracy?: number;
+  afterAccuracy?: number;
+  accuracyDelta?: number;
+}
+
+export interface ReportSummary {
+  totalQuestions?: number;
+  beforeCorrectCount?: number;
+  beforePartialCount?: number;
+  beforeWrongCount?: number;
+  beforeAccuracy?: number;
+  beforeAvgScore?: number;
+  afterCorrectCount?: number;
+  afterPartialCount?: number;
+  afterWrongCount?: number;
+  afterAccuracy?: number;
+  afterAvgScore?: number;
+  accuracyDelta?: number;
+  scoreDelta?: number;
+  improvedCount?: number;
+  unchangedCount?: number;
+  regressedCount?: number;
+  judgeMode?: JudgeMode;
+  fallbackCount?: number;
+  humanReviewedCount?: number;
+  categoryBreakdown?: ReportDimensionMetric[];
+  difficultyBreakdown?: ReportDimensionMetric[];
+  /** @nullable */
+  avgBeforeLatencyMs?: number | null;
+  /** @nullable */
+  avgAfterLatencyMs?: number | null;
+  /** @nullable */
+  p95AfterLatencyMs?: number | null;
+  beforeCiLow?: number;
+  beforeCiHigh?: number;
+  afterCiLow?: number;
+  afterCiHigh?: number;
+  /** @nullable */
+  mcnemarPValue?: number | null;
+  isStatisticallySignificant?: boolean;
+}
+
+export interface QualityGateConfig {
+  minAfterAccuracy?: number;
+  minUplift?: number;
+  maxRegressions?: number;
+}
+
+export interface QualityGateResult {
+  configured?: boolean;
+  passed?: boolean;
+  reasons?: string[];
+}
+
+export type AnswerMatchStatus = typeof AnswerMatchStatus[keyof typeof AnswerMatchStatus];
+
+
+export const AnswerMatchStatus = {
+  correct: 'correct',
+  partial: 'partial',
+  wrong: 'wrong',
+} as const;
+
+export type AnswerChangeKind = typeof AnswerChangeKind[keyof typeof AnswerChangeKind];
+
+
+export const AnswerChangeKind = {
+  improved: 'improved',
+  unchanged: 'unchanged',
+  regressed: 'regressed',
+} as const;
+
+export interface ReportItemComparison {
+  index?: number;
+  qaPairId?: string;
+  question?: string;
+  answer?: string;
+  category?: string;
+  difficulty?: QaPairDifficulty;
+  tags?: string[];
+  beforeAnswer?: string;
+  beforeStatus?: AnswerMatchStatus;
+  beforeScore?: number;
+  beforeReason?: string;
+  afterAnswer?: string;
+  afterStatus?: AnswerMatchStatus;
+  afterScore?: number;
+  afterReason?: string;
+  change?: AnswerChangeKind;
+  judgeModel?: string;
+  judgeFallback?: boolean;
+  judgeError?: string;
+  judgeLatencyMs?: number;
+  beforeLatencyMs?: number;
+  afterLatencyMs?: number;
+  humanReviewed?: boolean;
+  reviewNote?: string;
+  reviewedAt?: string;
+}
+
 export interface Report {
   id?: string;
   name?: string;
   evaluationName?: string;
-  platformId?: string;
-  platformName?: string;
-  connectorId?: ConnectorId;
+  sourceType?: ReportSourceType;
   datasetId?: string;
   datasetName?: string;
+  platformId?: string;
+  platformName?: string;
+  connectorId?: ConnectorId | null;
+  modelingSummary?: string;
+  ontologyFileName?: string;
+  ontologyText?: string;
+  tags?: string[];
+  notes?: string;
+  sourceDocuments?: DatasetDocument[];
+  summary?: ReportSummary;
+  qualityGate?: QualityGateConfig | null;
+  gateResult?: QualityGateResult | null;
+  items?: ReportItemComparison[];
   createdAt?: string;
-}
-
-export interface CreateReportReq {
-  /**
-     * @minLength 1
-     * @maxLength 128
-     */
-  name: string;
-  /** @maxLength 128 */
-  evaluationName?: string;
-  /**
-     * @minLength 1
-     * @maxLength 32
-     */
-  platformId: string;
-  /**
-     * @minLength 1
-     * @maxLength 64
-     */
-  platformName: string;
-  connectorId?: ConnectorId;
-  /**
-     * @minLength 1
-     * @maxLength 32
-     */
-  datasetId: string;
-  /**
-     * @minLength 1
-     * @maxLength 64
-     */
-  datasetName: string;
-}
-
-export interface ReportPage {
-  items?: Report[];
-  total?: number;
-  limit?: number;
-  offset?: number;
+  updatedAt?: string;
 }
 
 export interface ReportSnapshot {
@@ -998,6 +1402,372 @@ export interface ScheduleTriggerPage {
   offset?: number;
 }
 
+export interface JudgeSettings {
+  enabled?: boolean;
+}
+
+export interface UpdateJudgeSettingsReq {
+  enabled: boolean;
+}
+
+export interface JudgeTestResult {
+  ok?: boolean;
+  message?: string;
+  latencyMs?: number;
+  provider?: LlmProvider;
+  model?: string;
+  sampleStatus?: AnswerMatchStatus;
+  sampleScore?: number;
+  sampleReason?: string;
+}
+
+export interface CalibrateJudgeReq {
+  /**
+     * @minLength 1
+     * @maxLength 4096
+     */
+  question: string;
+  /**
+     * @minLength 1
+     * @maxLength 8192
+     */
+  answer: string;
+  /** @maxLength 8192 */
+  beforeAnswer?: string;
+  /**
+     * @minLength 1
+     * @maxLength 8192
+     */
+  afterAnswer: string;
+  /** @maxLength 2048 */
+  gradingRubric?: string;
+}
+
+export interface CalibrateJudgeResult {
+  textBeforeStatus?: AnswerMatchStatus;
+  textBeforeScore?: number;
+  textAfterStatus?: AnswerMatchStatus;
+  textAfterScore?: number;
+  llmConfigured?: boolean;
+  /** @nullable */
+  llmModel?: string | null;
+  llmBeforeStatus?: AnswerMatchStatus | null;
+  /** @nullable */
+  llmBeforeScore?: number | null;
+  /** @nullable */
+  llmBeforeReason?: string | null;
+  llmAfterStatus?: AnswerMatchStatus | null;
+  /** @nullable */
+  llmAfterScore?: number | null;
+  /** @nullable */
+  llmAfterReason?: string | null;
+  /** @nullable */
+  llmError?: string | null;
+  /** @nullable */
+  agreementOnAfter?: boolean | null;
+  latencyMs?: number;
+}
+
+export type ReportExportFormat = typeof ReportExportFormat[keyof typeof ReportExportFormat];
+
+
+export const ReportExportFormat = {
+  json: 'json',
+  markdown: 'markdown',
+  csv: 'csv',
+  html: 'html',
+} as const;
+
+export interface QualityGateConfigInput {
+  /**
+     * @minimum 0
+     * @maximum 1
+     * @nullable
+     */
+  minAfterAccuracy?: number | null;
+  /**
+     * @minimum -1
+     * @maximum 1
+     * @nullable
+     */
+  minUplift?: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  maxRegressions?: number | null;
+}
+
+export interface ReportPage {
+  items?: Report[];
+  total?: number;
+  limit?: number;
+  offset?: number;
+}
+
+export interface SubmittedQaAnswerReq {
+  /** @maxLength 32 */
+  qaPairId?: string;
+  /** @maxLength 4096 */
+  question?: string;
+  /** @maxLength 8192 */
+  answer?: string;
+  /** @maxLength 16384 */
+  beforeAnswer?: string;
+  /** @maxLength 16384 */
+  afterAnswer?: string;
+  beforeStatus?: AnswerMatchStatus;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  beforeScore?: number;
+  afterStatus?: AnswerMatchStatus;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  afterScore?: number;
+  /** @minimum 0 */
+  beforeLatencyMs?: number;
+  /** @minimum 0 */
+  afterLatencyMs?: number;
+}
+
+export interface CreateReportReq {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  name: string;
+  /** @maxLength 128 */
+  evaluationName?: string;
+  /** @maxLength 32 */
+  datasetId?: string;
+  /** @maxLength 64 */
+  datasetName?: string;
+  /** @maxLength 32 */
+  platformId?: string;
+  /** @maxLength 64 */
+  platformName?: string;
+  connectorId?: ConnectorId | null;
+  /** @maxLength 4000 */
+  modelingSummary?: string;
+  /** @maxLength 128 */
+  ontologyFileName?: string;
+  /** @maxLength 524288 */
+  ontologyText?: string;
+  /**
+     * @maxItems 100
+     * @items.maxLength 255
+     */
+  sourceDocumentNames?: string[];
+  qualityGate?: QualityGateConfigInput | null;
+  /** @maxItems 1000 */
+  items?: SubmittedQaAnswerReq[];
+}
+
+export interface UpdateReportReq {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  name?: string;
+  /** @maxLength 4000 */
+  notes?: string;
+  /**
+     * @maxItems 20
+     * @items.maxLength 32
+     */
+  tags?: string[];
+}
+
+export interface UpdateReportItemReviewReq {
+  beforeStatus?: AnswerMatchStatus;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  beforeScore?: number;
+  afterStatus?: AnswerMatchStatus;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  afterScore?: number;
+  /** @maxLength 2000 */
+  reviewNote?: string;
+  humanReviewed?: boolean;
+}
+
+export interface RegradeReportReq {
+  onlyFallback?: boolean;
+  preserveHumanReviewed?: boolean;
+}
+
+export interface BatchDeleteReportsReq {
+  /**
+     * @minItems 1
+     * @maxItems 200
+     * @items.minLength 1
+     * @items.maxLength 32
+     */
+  reportIds: string[];
+}
+
+export interface BatchDeleteReportsResp {
+  deletedCount?: number;
+}
+
+export type ComparisonVerdict = typeof ComparisonVerdict[keyof typeof ComparisonVerdict];
+
+
+export const ComparisonVerdict = {
+  baseline: 'baseline',
+  better: 'better',
+  same: 'same',
+  worse: 'worse',
+  missing: 'missing',
+} as const;
+
+export interface ComparedReportColumn {
+  reportId?: string;
+  name?: string;
+  platformName?: string;
+  datasetId?: string;
+  datasetName?: string;
+  sourceType?: ReportSourceType;
+  connectorId?: ConnectorId | null;
+  isBaseline?: boolean;
+  isBestAfterAccuracy?: boolean;
+  summary?: ReportSummary;
+  afterAccuracyVsBaseline?: number;
+  upliftVsBaseline?: number;
+  afterScoreVsBaseline?: number;
+  betterThanBaselineCount?: number;
+  sameAsBaselineCount?: number;
+  worseThanBaselineCount?: number;
+  /** @nullable */
+  mcnemarPValueVsBaseline?: number | null;
+  isSignificantVsBaseline?: boolean;
+  updatedAt?: string;
+}
+
+export interface ReportComparisonCell {
+  reportId?: string;
+  present?: boolean;
+  beforeAnswer?: string;
+  beforeStatus?: AnswerMatchStatus | null;
+  /** @nullable */
+  beforeScore?: number | null;
+  afterAnswer?: string;
+  afterStatus?: AnswerMatchStatus | null;
+  /** @nullable */
+  afterScore?: number | null;
+  /** @nullable */
+  afterReason?: string | null;
+  change?: AnswerChangeKind | null;
+  vsBaseline?: ComparisonVerdict;
+}
+
+export interface ReportComparisonRow {
+  index?: number;
+  questionKey?: string;
+  question?: string;
+  answer?: string;
+  hasDifference?: boolean;
+  allWrong?: boolean;
+  cells?: ReportComparisonCell[];
+}
+
+export interface ReportComparison {
+  baselineReportId?: string;
+  totalAlignedQuestions?: number;
+  diffQuestionCount?: number;
+  allWrongQuestionCount?: number;
+  sameDataset?: boolean;
+  reports?: ComparedReportColumn[];
+  rows?: ReportComparisonRow[];
+}
+
+export type FailureDatasetMode = typeof FailureDatasetMode[keyof typeof FailureDatasetMode];
+
+
+export const FailureDatasetMode = {
+  failed_after: 'failed_after',
+  regressed: 'regressed',
+  all_non_correct: 'all_non_correct',
+} as const;
+
+export interface CreateFailureDatasetReq {
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  name?: string;
+  mode?: FailureDatasetMode;
+  includeSourceDocuments?: boolean;
+  /**
+     * @maxItems 500
+     * @items.maxLength 32
+     */
+  qaPairIds?: string[];
+}
+
+export interface AnalyticsTotals {
+  datasets?: number;
+  platforms?: number;
+  evaluations?: number;
+  reports?: number;
+  totalGradedCases?: number;
+  avgBeforeAccuracy?: number;
+  avgAfterAccuracy?: number;
+  avgAccuracyDelta?: number;
+}
+
+export interface AnalyticsTrendPoint {
+  reportId?: string;
+  name?: string;
+  platformName?: string;
+  datasetName?: string;
+  createdAt?: string;
+  beforeAccuracy?: number;
+  afterAccuracy?: number;
+  accuracyDelta?: number;
+}
+
+export interface AnalyticsPlatformStat {
+  platformName?: string;
+  reportCount?: number;
+  avgBeforeAccuracy?: number;
+  avgAfterAccuracy?: number;
+  avgDelta?: number;
+  bestAfterAccuracy?: number;
+  /** @nullable */
+  avgAfterLatencyMs?: number | null;
+}
+
+export interface AnalyticsHardQuestion {
+  question?: string;
+  datasetName?: string;
+  category?: string;
+  difficulty?: QaPairDifficulty | null;
+  attempts?: number;
+  afterPassCount?: number;
+  afterFailCount?: number;
+  passRate?: number;
+  lastReportId?: string;
+}
+
+export interface AnalyticsOverview {
+  totals?: AnalyticsTotals;
+  trend?: AnalyticsTrendPoint[];
+  platformMatrix?: AnalyticsPlatformStat[];
+  categoryBreakdown?: ReportDimensionMetric[];
+  difficultyBreakdown?: ReportDimensionMetric[];
+  hardestQuestions?: AnalyticsHardQuestion[];
+}
+
 /**
  * Invalid request.
  */
@@ -1022,6 +1792,8 @@ export type LimitParameter = number;
 
 export type OffsetParameter = number;
 
+export type SearchParameter = string;
+
 export type ListConnectorsParams = {
   /**
    * @minimum 1
@@ -1030,6 +1802,8 @@ export type ListConnectorsParams = {
   limit?: LimitParameter;
   /** @minimum 0 */
   offset?: OffsetParameter;
+  /** @maxLength 128 */
+  q?: SearchParameter;
 };
 
 export type ListDataSourcesParams = {
@@ -1050,6 +1824,8 @@ export type ListDatasetsParams = {
   limit?: LimitParameter;
   /** @minimum 0 */
   offset?: OffsetParameter;
+  /** @maxLength 128 */
+  q?: SearchParameter;
 };
 
 export type ListDatasetDocumentsParams = {
@@ -1060,6 +1836,8 @@ export type ListDatasetDocumentsParams = {
   limit?: LimitParameter;
   /** @minimum 0 */
   offset?: OffsetParameter;
+  /** @maxLength 128 */
+  q?: SearchParameter;
 };
 
 export type UploadDatasetDocumentBody = {
@@ -1084,11 +1862,23 @@ export type ListDatasetQaPairsParams = {
   limit?: LimitParameter;
   /** @minimum 0 */
   offset?: OffsetParameter;
+  /** @maxLength 128 */
+  q?: SearchParameter;
 };
 
 export type ImportDatasetQaPairsBody = {
   file: Blob | File;
   mode?: DatasetQaPairImportMode;
+};
+
+export type ListDatasetSnapshotsParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** @minimum 0 */
+  offset?: OffsetParameter;
 };
 
 export type ListPlatformsParams = {
@@ -1099,20 +1889,8 @@ export type ListPlatformsParams = {
   limit?: LimitParameter;
   /** @minimum 0 */
   offset?: OffsetParameter;
-};
-
-export type ListReportsParams = {
-  /**
-   * @minimum 1
-   * @maximum 200
-   */
-  limit?: LimitParameter;
-  /** @minimum 0 */
-  offset?: OffsetParameter;
-};
-
-export type ImportReportsBody = {
-  file: Blob | File;
+  /** @maxLength 128 */
+  q?: SearchParameter;
 };
 
 export type ListTasksParams = {
@@ -1151,4 +1929,24 @@ export type ListScheduleTriggersParams = {
   limit?: LimitParameter;
   /** @minimum 0 */
   offset?: OffsetParameter;
+};
+
+export type ListReportsParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** @minimum 0 */
+  offset?: OffsetParameter;
+  /** @maxLength 128 */
+  q?: SearchParameter;
+};
+
+export type ImportReportsBody = {
+  file: Blob | File;
+};
+
+export type ExportReportFormattedParams = {
+  format?: ReportExportFormat;
 };

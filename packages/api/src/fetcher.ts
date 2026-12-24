@@ -71,10 +71,22 @@ export async function apiFetch<T>(
   const text = [204, 205, 304].includes(response.status)
     ? ''
     : await response.text();
-  const data =
-    text && contentType.includes('json')
-      ? JSON.parse(text)
-      : text || undefined;
+
+  let data: unknown = text || undefined;
+  if (text && contentType.includes('json')) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      if (response.ok) {
+        throw new ApiError(
+          response.status,
+          `API response contained invalid JSON (status ${response.status})`,
+          text,
+        );
+      }
+      data = text;
+    }
+  }
 
   if (!response.ok) {
     throw new ApiError(
