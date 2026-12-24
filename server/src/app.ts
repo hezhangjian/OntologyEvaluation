@@ -9,6 +9,7 @@ import { registerDataSourceRoutes } from './data-sources/routes.js';
 import { registerDatasetRoutes } from './datasets/routes.js';
 import { MAX_DOCUMENT_SIZE_BYTES } from './datasets/storage.js';
 import { openDatabase, openStorage, resolveDatabasePath } from './db/index.js';
+import { registerMcpRoutes } from './mcp/routes.js';
 import { registerPlatformRoutes } from './platforms/routes.js';
 import { registerReportRoutes } from './reports/routes.js';
 import { registerScheduleRoutes } from './schedules/routes.js';
@@ -44,6 +45,8 @@ export async function buildApp(
   const clock = options.clock ?? (() => new Date());
   const scheduler = new TaskScheduler({
     db,
+    storageDir: storage.storageDir,
+    dataSourceInspector: options.dataSourceInspector,
     logger: app.log,
     connectorLifecycles: options.connectorLifecycles,
     tickIntervalMs: options.schedulerTickMs,
@@ -62,8 +65,8 @@ export async function buildApp(
   await app.register(fastifyMultipart, {
     limits: {
       fileSize: MAX_DOCUMENT_SIZE_BYTES,
-      files: 1,
-      fields: 8,
+      files: 2,
+      fields: 12,
     },
   });
 
@@ -77,6 +80,7 @@ export async function buildApp(
   await app.register(registerReportRoutes);
   await app.register(registerTaskRoutes, {
     connectorLifecycles: options.connectorLifecycles,
+    dataSourceInspector: options.dataSourceInspector,
   });
   ensureScheduleTables(db);
   await app.register(registerScheduleRoutes, {
@@ -91,6 +95,8 @@ export async function buildApp(
   if (options.enableScheduler) {
     scheduler.start();
   }
+
+  await app.register(registerMcpRoutes);
 
   return app;
 }
